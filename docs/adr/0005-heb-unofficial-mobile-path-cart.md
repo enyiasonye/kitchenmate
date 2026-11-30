@@ -1,7 +1,7 @@
 # 5. HEB: unofficial mobile path, cart only, accepting the Terms of Use risk
 
 Date: 2026-10-27
-Status: Accepted
+Status: Accepted (amended by [ADR 7](0007-store-adapter-contract.md): aisle removed, adapter contract defined)
 Ticket: [Choose the HEB integration approach](https://github.com/enyiasonye/kitchenmate/issues/14)
 
 ## Context
