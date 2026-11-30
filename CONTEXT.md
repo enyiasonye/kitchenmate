@@ -26,6 +26,18 @@ _Avoid_: Failed import, stub
 A lasting mark on a recipe whose content AI composed rather than extracted from its source. Set only when the owner asks AI to write a Bookmark.
 _Avoid_: Generated, synthetic
 
+**Cover**:
+The image shown for a recipe: either a photo (the source's image or one the owner uploads) or a Placeholder. Every recipe has exactly one Cover.
+_Avoid_: Main photo, thumbnail, hero image
+
+**Placeholder**:
+One of a small fixed set of generic Covers for a kind of meal (Generic, Breakfast, Soup, Salad, Pasta, Meat, Seafood, Dessert), chosen automatically for a recipe without a photo until the owner picks another or uploads one.
+_Avoid_: Default image, stock photo
+
+**Source scan**:
+A photo the owner shared as the source of a recipe (a cookbook page, a screenshot). Kept as captured content for extraction, never used as the Cover.
+_Avoid_: Cover, recipe photo
+
 ### Planning
 
 **Weekly Picks**:
