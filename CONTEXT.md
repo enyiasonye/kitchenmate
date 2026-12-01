@@ -95,15 +95,15 @@ A flag on an Item the owner normally keeps stocked (salt, oil, spices). Such Ite
 _Avoid_: Pantry staple, always-have
 
 **Add to groceries**:
-The deliberate step that turns a Weekly Plan (or one recipe) into Grocery List entries, through a review sheet of combined Items. It only adds to the Grocery List; it never sends anything to the Store.
+The deliberate step that turns a Weekly Plan, one recipe, or a shopping list shared from Cookidoo into Grocery List entries, through a review sheet of combined Items. It only adds to the Grocery List; it never sends anything to the Store.
 _Avoid_: Build list, generate list
 
 **Grocery List**:
-KitchenMate's own list of what to buy, one entry per Item (or per unresolved text). It is fed by Add to groceries and the Synced List, and it is the only thing that places Products into the Store's account.
+KitchenMate's own list of what to buy, one entry per Item (or per unresolved text). It is fed by Add to groceries (including Cookidoo shopping lists) and the Synced List, and it is the only thing that places Products into the Store's account.
 _Avoid_: Shopping list, cart
 
 **Entry**:
-One line on the Grocery List: an Item (or unresolved text), a buy count, the recipes and reminders that fed it, an optional one-time Product, and whether it has been sent to the Store and ticked off.
+One line on the Grocery List: an Item (or unresolved text), a buy count, the recipes, reminders and Cookidoo shares that fed it, an optional one-time Product, and whether it has been sent to the Store and ticked off.
 _Avoid_: List item, line item
 
 **Send**:
