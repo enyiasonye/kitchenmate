@@ -100,3 +100,16 @@ Vorwerk publishes no API for the shopping list, and has no partner export to oth
 5. Does the web list offer copy, or anything beyond print?
 6. Raw `pantry:home` JSON: is there per-item category or recipe info (capture it once with `cookidoo-api`)?
 7. Units on a US account: metric, imperial, or both?
+
+## Device test result (2026-12-01, Cookidoo iOS app, US account)
+
+Captured with the Share sheet payload logger from the shopping list's Share action. Raw export deleted (personal data).
+
+- **Payload:** `public.plain-text` only. No URL, no file, no structured data.
+- **Layout:** all-caps category headers (e.g. `MEAT`, `SPICES & SEASONINGS`, `OTHERS`), each followed by a blank line and indented item lines. Grouping is by category, not by recipe; recipe names never appear.
+- **Lines:** `<quantity> <unit> <name>[, <preparation>]`. US units (`oz`, `tbsp`, `tsp`, `can`, `sprigs`, `cloves`, `large`); ranges as `16 - 17.5 oz …`; some lines have no quantity (`grated Parmesan cheese`). Cookidoo combines amounts across recipes only when the unit matches (`0.5 oz olive oil` and `1 tbsp olive oil` stay separate).
+- **Checked items are excluded** (a ticked `2 oz carrots` was absent).
+- **Additional items** follow a final `ADDITIONAL ITEMS` header, name only (`Uncrustables`).
+- A list with one recipe and one with three share in the same format.
+
+**Answer to open questions 1–4 and 7:** text, by category, checked items excluded, additional items included, no link, US customary units. Route 1 (share extension / paste parsing) is confirmed workable; the unofficial API is not needed.
