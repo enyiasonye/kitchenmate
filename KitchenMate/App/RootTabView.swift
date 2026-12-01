@@ -12,5 +12,6 @@ struct RootTabView: View {
                 .tabItem { Label(tab.title, systemImage: tab.systemImage) }
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
     }
 }
