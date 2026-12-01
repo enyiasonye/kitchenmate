@@ -31,6 +31,10 @@ targets:
         embed: true
     entitlements:
       path: KitchenMate/App/KitchenMate.entitlements
+      properties:
+        aps-environment: development
+        com.apple.security.application-groups: [group.com.roehaus.kitchenmate]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.roehaus.kitchenmate.shared]
     info:
       path: KitchenMate/App/Info.plist
       properties:
@@ -56,6 +60,9 @@ targets:
       - package: KitchenMateKit
     entitlements:
       path: KitchenMate/ShareExtension/KitchenMateShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.roehaus.kitchenmate]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.roehaus.kitchenmate.shared]
     info:
       path: KitchenMate/ShareExtension/Info.plist
       properties:
