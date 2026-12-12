@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 # Archive KitchenMate and upload it to TestFlight.
-# Usage: ASC_ISSUER_ID=<issuer uuid> scripts/testflight.sh [--archive-only]
-# Auth: App Store Connect API key. Defaults to the repo-root AuthKey_*.p8 (gitignored);
-# override with ASC_KEY_PATH / ASC_KEY_ID.
+# Usage: scripts/testflight.sh [--archive-only]
+# Auth: uses the Apple ID signed in to Xcode (Settings > Accounts) by default.
+# To use an App Store Connect API key instead, set ASC_ISSUER_ID and ASC_KEY_PATH
+# (ASC_KEY_ID defaults to the key filename's AuthKey_<ID>.p8).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-KEY_PATH="${ASC_KEY_PATH:-$(ls AuthKey_*.p8 2>/dev/null | head -1)}"
-[[ -f "$KEY_PATH" ]] || { echo "No API key: set ASC_KEY_PATH or place AuthKey_<ID>.p8 in repo root" >&2; exit 1; }
-KEY_PATH="$(cd "$(dirname "$KEY_PATH")" && pwd)/$(basename "$KEY_PATH")"
-KEY_ID="${ASC_KEY_ID:-$(basename "$KEY_PATH" .p8 | sed 's/^AuthKey_//')}"
-: "${ASC_ISSUER_ID:?Set ASC_ISSUER_ID (App Store Connect > Users and Access > Integrations)}"
-
-AUTH=(-allowProvisioningUpdates
-  -authenticationKeyPath "$KEY_PATH"
-  -authenticationKeyID "$KEY_ID"
-  -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+AUTH=(-allowProvisioningUpdates)
+if [[ -n "${ASC_ISSUER_ID:-}" ]]; then
+  : "${ASC_KEY_PATH:?Set ASC_KEY_PATH to the AuthKey_<ID>.p8 file when using ASC_ISSUER_ID}"
+  [[ -f "$ASC_KEY_PATH" ]] || { echo "No such key: $ASC_KEY_PATH" >&2; exit 1; }
+  KEY_PATH="$(cd "$(dirname "$ASC_KEY_PATH")" && pwd)/$(basename "$ASC_KEY_PATH")"
+  KEY_ID="${ASC_KEY_ID:-$(basename "$KEY_PATH" .p8 | sed 's/^AuthKey_//')}"
+  AUTH+=(-authenticationKeyPath "$KEY_PATH"
+    -authenticationKeyID "$KEY_ID"
+    -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+fi
 
 BUILD_NUMBER="${BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
 ARCHIVE=build/KitchenMate.xcarchive
