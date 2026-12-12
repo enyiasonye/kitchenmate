@@ -2,3 +2,12 @@
 .claude/settings.local.json
 .playwright-mcp/
 *.p8
+
+# Xcode
+KitchenMate.xcodeproj/
+build/
+DerivedData/
+xcuserdata/
+.build/
+.swiftpm/
+*.xcarchive

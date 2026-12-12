@@ -1,8 +1,22 @@
 # KitchenMate
 
-A personal recipe manager for a single owner that plans the week's cooking and turns it into an HEB grocery order.
+A recipe and grocery manager for one Household that plans the week's cooking and turns it into an HEB grocery order.
 
 ## Language
+
+### People
+
+**Household**:
+The family whose recipes, plans and groceries KitchenMate keeps. Everything KitchenMate stores belongs to one Household, not to a person. One Household in V1.
+_Avoid_: Family, account, team
+
+**Owner**:
+The Household member who signs in to the KitchenMate app, and the only one who can Send, finish a shop, or connect the Store account. Other people in the family reach KitchenMate only through the Assistant.
+_Avoid_: User, admin
+
+**Assistant**:
+A Household member that is the family's AI agent, outside KitchenMate. It answers questions about recipes, plans and the Grocery List for anyone in the family. It may later add entries to the Grocery List or change Weekly Picks, but it never Sends, never finishes a shop, and never touches the Store account.
+_Avoid_: Bot, agent, Hermes
 
 ### Recipes
 
@@ -15,7 +29,7 @@ A recipe's state after an import produced it and before the owner has reviewed i
 _Avoid_: Draft (reserved for Weekly Picks), pending
 
 **Saved**:
-A recipe's state once the owner has reviewed and accepted it. Only Saved recipes can be drawn into Weekly Picks.
+A recipe's state once the owner has reviewed and accepted it, or as soon as a Cookidoo recipe is added. Only Saved recipes can be drawn into Weekly Picks.
 _Avoid_: Published, final
 
 **Bookmark**:
@@ -25,6 +39,10 @@ _Avoid_: Failed import, stub
 **AI-written**:
 A lasting mark on a recipe whose content AI composed rather than extracted from its source. Set only when the owner asks AI to write a Bookmark.
 _Avoid_: Generated, synthetic
+
+**Cookidoo recipe**:
+A Saved recipe whose source is a Cookidoo (Thermomix) recipe page. Has ingredients but never steps; the owner cooks it in the Cookidoo app, which its source link opens. Skips review and is Saved as soon as it is added, even if only its title and link could be read.
+_Avoid_: Thermomix recipe, external recipe, link recipe
 
 **Cover**:
 The image shown for a recipe: either a photo (the source's image or one the owner uploads) or a Placeholder. Every recipe has exactly one Cover.
@@ -47,6 +65,10 @@ _Avoid_: Suggestions, recommendations
 **Weekly Plan**:
 The recipes the owner has accepted for a given week, each with its chosen servings. A recipe's last chosen servings is its default the next time it is planned. Accepting a plan does not by itself put anything on the grocery list.
 _Avoid_: Meal plan, menu
+
+**Cookidoo mix**:
+How many of a round's Weekly Picks are Cookidoo recipes: none, some (a number), or all. Has a default and can be changed for a single week. When too few Cookidoo recipes are eligible, the rest are drawn from other recipes.
+_Avoid_: Thermomix ratio, Cookidoo filter
 
 **Favorite**:
 A recipe the owner has marked as preferred; twice as likely to be drawn into Weekly Picks.
@@ -103,7 +125,7 @@ KitchenMate's own list of what to buy, one entry per Item (or per unresolved tex
 _Avoid_: Shopping list, cart
 
 **Entry**:
-One line on the Grocery List: an Item (or unresolved text), a buy count, the recipes, reminders and Cookidoo shares that fed it, an optional one-time Product, and whether it has been sent to the Store and ticked off.
+One line on the Grocery List: an Item (or unresolved text), a buy count, the recipes, reminders and Cookidoo shares that fed it, whether the Assistant added it, an optional one-time Product, and whether it has been sent to the Store and ticked off.
 _Avoid_: List item, line item
 
 **Send**:

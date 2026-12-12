@@ -1,7 +1,7 @@
 # 4. Import pipeline: sanctioned sources, layered fetch, Claude for every extraction
 
 Date: 2026-10-25
-Status: Accepted
+Status: Accepted; Cookidoo recipes are an exception, see [ADR 10](0010-cookidoo-recipe-page-fetch.md)
 
 ## Context
 

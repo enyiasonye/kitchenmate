@@ -1,0 +1,89 @@
+name: KitchenMate
+options:
+  bundleIdPrefix: com.roehaus
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 2XF9ZJU79J
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    # One multiplatform target, only iOS enabled (ADR 1).
+    SDKROOT: iphoneos
+    SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  KitchenMateKit:
+    path: Packages/KitchenMateKit
+targets:
+  KitchenMate:
+    type: application
+    platform: iOS
+    sources: [KitchenMate/App]
+    dependencies:
+      - package: KitchenMateKit
+      - target: KitchenMateShare
+        embed: true
+    entitlements:
+      path: KitchenMate/App/KitchenMate.entitlements
+      properties:
+        aps-environment: development
+        com.apple.security.application-groups: [group.com.roehaus.kitchenmate]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.roehaus.kitchenmate.shared]
+    info:
+      path: KitchenMate/App/Info.plist
+      properties:
+        CFBundleDisplayName: KitchenMate
+        UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.roehaus.kitchenmate
+        ENABLE_PREVIEWS: YES
+  KitchenMateShare:
+    type: app-extension
+    platform: iOS
+    sources: [KitchenMate/ShareExtension]
+    dependencies:
+      - package: KitchenMateKit
+    entitlements:
+      path: KitchenMate/ShareExtension/KitchenMateShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.roehaus.kitchenmate]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.roehaus.kitchenmate.shared]
+    info:
+      path: KitchenMate/ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: KitchenMate
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.roehaus.kitchenmate.share
+schemes:
+  KitchenMate:
+    build:
+      targets:
+        KitchenMate: all
+    run:
+      config: Debug
+    archive:
+      config: Release

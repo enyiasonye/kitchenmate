@@ -1,7 +1,7 @@
 # 2. Backend: Supabase Free; AI: Gemini free tier
 
 Date: 2026-10-20
-Status: Accepted; AI section superseded by [ADR 3](0003-ai-claude-sonnet-primary.md)
+Status: Accepted; AI section superseded by [ADR 3](0003-ai-claude-sonnet-primary.md); hosting amended by [ADR 8](0008-hosted-supabase-self-hosted-exit.md)
 Ticket: [Choose backend hosting and AI provider](https://github.com/enyiasonye/kitchenmate/issues/13)
 
 ## Context
