@@ -4,6 +4,9 @@ options:
   deploymentTarget:
     iOS: "27.0"
   createIntermediateGroups: true
+configFiles:
+  Debug: Config/Supabase.xcconfig
+  Release: Config/Supabase.xcconfig
 settings:
   base:
     DEVELOPMENT_TEAM: 2XF9ZJU79J
@@ -33,6 +36,7 @@ targets:
       path: KitchenMate/App/KitchenMate.entitlements
       properties:
         aps-environment: development
+        com.apple.developer.applesignin: [Default]
         com.apple.security.application-groups: [group.com.roehaus.kitchenmate]
         keychain-access-groups: [$(AppIdentifierPrefix)com.roehaus.kitchenmate.shared]
     info:
@@ -41,6 +45,9 @@ targets:
         CFBundleDisplayName: KitchenMate
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+        SUPABASE_URL: $(SUPABASE_URL)
+        SUPABASE_PUBLISHABLE_KEY: $(SUPABASE_PUBLISHABLE_KEY)
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
