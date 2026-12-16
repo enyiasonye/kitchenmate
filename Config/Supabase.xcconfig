@@ -2,4 +2,4 @@
 // In xcconfig "//" starts a comment, so the URL is built from a SLASH variable.
 SLASH = /
 SUPABASE_URL = https:$(SLASH)$(SLASH)tnlpnjmdmayvleinlofz.supabase.co
-SUPABASE_PUBLISHABLE_KEY = sb_publishable_um9kO3CeN8o8Gq89GecYcg_7y4lW2J
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_um9kO3CeN8o8Gq89GecYcg_7y4lW2J-
