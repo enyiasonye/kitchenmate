@@ -8,12 +8,12 @@ public struct SupabaseAuthBackend: AuthBackend {
     public init(client: SupabaseClient) { self.client = client }
 
     public func hasStoredSession() async -> Bool {
-        (try? await client.auth.session) != nil || client.auth.currentSession != nil
+        client.auth.currentSession != nil // local read; never needs the network, so offline launches stay signed in
     }
 
-    public func signInWithApple(idToken: String, nonce: String) async throws {
+    public func signInWithApple(_ credential: AppleCredential) async throws {
         _ = try await client.auth.signInWithIdToken(
-            credentials: .init(provider: .apple, idToken: idToken, nonce: nonce))
+            credentials: .init(provider: .apple, idToken: credential.idToken, nonce: credential.rawNonce))
     }
 
     public func signOut() async throws { try await client.auth.signOut() }

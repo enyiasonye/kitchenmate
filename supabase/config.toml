@@ -324,7 +324,7 @@ enabled = true
 # Native ID-token flow: client_id is the app bundle id.
 client_id = "com.roehaus.kitchenmate"
 # DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
-secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
+secret = "" # native ID-token flow needs no secret
 # Overrides the default auth callback URL derived from auth.external_url.
 redirect_uri = ""
 # Overrides the default auth provider URL. Used to support self-hosted gitlab, single-tenant Azure,

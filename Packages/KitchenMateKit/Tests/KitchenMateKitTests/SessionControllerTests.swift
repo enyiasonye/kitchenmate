@@ -8,7 +8,7 @@ private final class FakeBackend: AuthBackend, @unchecked Sendable {
     private var continuation: AsyncStream<AuthBackendEvent>.Continuation?
 
     func hasStoredSession() async -> Bool { stored }
-    func signInWithApple(idToken: String, nonce: String) async throws {
+    func signInWithApple(_ credential: AppleCredential) async throws {
         if let signInError { throw signInError }
         stored = true
     }
@@ -35,7 +35,7 @@ private final class FakeBackend: AuthBackend, @unchecked Sendable {
 @MainActor @Test func signInMovesToSignedIn() async {
     let c = SessionController(backend: FakeBackend())
     await c.start()
-    await c.signInWithApple(idToken: "t", nonce: "n")
+    await c.signInWithApple(AppleCredential(idToken: "t", rawNonce: "n"))
     #expect(c.state == .signedIn)
 }
 
@@ -44,7 +44,7 @@ private final class FakeBackend: AuthBackend, @unchecked Sendable {
     let backend = FakeBackend(); backend.signInError = Boom()
     let c = SessionController(backend: backend)
     await c.start()
-    await c.signInWithApple(idToken: "t", nonce: "n")
+    await c.signInWithApple(AppleCredential(idToken: "t", rawNonce: "n"))
     #expect(c.state == .signedOut)
     #expect(c.lastError != nil)
 }
@@ -70,7 +70,7 @@ private final class FakeBackend: AuthBackend, @unchecked Sendable {
     let c = SessionController(backend: backend)
     await c.start()
     c.handle(.signedOut)
-    await c.signInWithApple(idToken: "t", nonce: "n")
+    await c.signInWithApple(AppleCredential(idToken: "t", rawNonce: "n"))
     #expect(c.state == .signedIn)
 }
 
@@ -85,3 +85,23 @@ private final class FakeBackend: AuthBackend, @unchecked Sendable {
 @Test func keychainAccessGroupUsesTeamPrefix() {
     #expect(SupabaseConfig.keychainAccessGroup(appIdentifierPrefix: "2XF9ZJU79J.") == "2XF9ZJU79J.com.roehaus.kitchenmate.shared")
 }
+
+@MainActor @Test func reportedFailureShowsOnSignInScreen() async {
+    let c = SessionController(backend: FakeBackend())
+    await c.start()
+    c.reportSignInFailure("Apple sign-in failed")
+    #expect(c.lastError == "Apple sign-in failed")
+    #expect(c.state == .signedOut)
+}
+
+@Test func nonceHashIsSha256Hex() {
+    #expect(AppleNonce.hashed("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    #expect(AppleNonce.random().count == 64)
+    #expect(AppleNonce.random() != AppleNonce.random())
+}
+
+@Test func placeholderConfigIsRejected() {
+    let bundle = Bundle(for: PlaceholderMarker.self)
+    #expect(SupabaseConfig(bundle: bundle) == nil)
+}
+private final class PlaceholderMarker {}

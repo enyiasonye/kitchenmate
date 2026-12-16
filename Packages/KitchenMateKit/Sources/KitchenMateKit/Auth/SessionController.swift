@@ -19,7 +19,7 @@ public enum AuthBackendEvent: Equatable, Sendable {
 public protocol AuthBackend: Sendable {
     /// Whether a session is stored locally (no network).
     func hasStoredSession() async -> Bool
-    func signInWithApple(idToken: String, nonce: String) async throws
+    func signInWithApple(_ credential: AppleCredential) async throws
     func signOut() async throws
     func events() -> AsyncStream<AuthBackendEvent>
 }
@@ -47,10 +47,15 @@ public final class SessionController {
         state = await backend.hasStoredSession() ? .signedIn : .signedOut
     }
 
-    public func signInWithApple(idToken: String, nonce: String) async {
+    /// Shows a sign-in failure (Apple authorization failed, or no identity token) on the sign-in screen.
+    public func reportSignInFailure(_ message: String) {
+        lastError = message
+    }
+
+    public func signInWithApple(_ credential: AppleCredential) async {
         lastError = nil
         do {
-            try await backend.signInWithApple(idToken: idToken, nonce: nonce)
+            try await backend.signInWithApple(credential)
             state = .signedIn
         } catch {
             lastError = error.localizedDescription
@@ -65,6 +70,8 @@ public final class SessionController {
         state = .signedOut
     }
 
+    /// A backend `.signedOut` we did not ask for (a permanent refresh failure, or a revoked session)
+    /// means the owner must sign in again; a user-initiated sign-out or a signed-out start does not.
     func handle(_ event: AuthBackendEvent) {
         switch event {
         case .signedIn:

@@ -1,5 +1,5 @@
 // Supabase project values. Public repo: only the URL host and the *publishable* key belong here.
 // In xcconfig "//" starts a comment, so the URL is built from a SLASH variable.
 SLASH = /
-SUPABASE_URL = https:$(SLASH)$(SLASH)YOUR-PROJECT-REF.supabase.co
-SUPABASE_PUBLISHABLE_KEY =
+SUPABASE_URL = https:$(SLASH)$(SLASH)tnlpnjmdmayvleinlofz.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_um9kO3CeN8o8Gq89GecYcg_7y4lW2J

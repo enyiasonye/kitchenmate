@@ -75,6 +75,9 @@ targets:
       path: KitchenMate/ShareExtension/Info.plist
       properties:
         CFBundleDisplayName: KitchenMate
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+        SUPABASE_URL: $(SUPABASE_URL)
+        SUPABASE_PUBLISHABLE_KEY: $(SUPABASE_PUBLISHABLE_KEY)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
