@@ -8,7 +8,7 @@ let t0 = Date(timeIntervalSince1970: 1_797_336_000)
     SyncEngine(store: store, remote: remote, now: now, sleep: { _ in try? await Task.sleep(for: .seconds(3600)) })
 }
 
-private func row(_ id: UUID, _ at: String, deleted: String? = nil, _ fields: Fields = [:]) -> RemoteRow {
+private func row(_ id: UUID, _ at: PGTimestamp, deleted: PGTimestamp? = nil, _ fields: Fields = [:]) -> RemoteRow {
     RemoteRow(id: id, updatedAt: at, deletedAt: deleted, fields: fields)
 }
 

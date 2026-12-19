@@ -3,12 +3,15 @@ import Network
 
 /// Calls `onReconnect` whenever the network comes back, so queued edits do not wait out a backoff timer.
 public final class ConnectivityMonitor: @unchecked Sendable {
-    private let monitor = NWPathMonitor()
+    private var monitor: NWPathMonitor?
     private let queue = DispatchQueue(label: "kitchenmate.connectivity")
 
     public init() {}
 
     public func start(onReconnect: @escaping @Sendable () -> Void) {
+        stop()
+        let monitor = NWPathMonitor()
+        self.monitor = monitor
         let wasSatisfied = Mutex(true)
         monitor.pathUpdateHandler = { path in
             let ok = path.status == .satisfied
@@ -17,7 +20,7 @@ public final class ConnectivityMonitor: @unchecked Sendable {
         monitor.start(queue: queue)
     }
 
-    public func stop() { monitor.cancel() }
+    public func stop() { monitor?.cancel(); monitor = nil }
 }
 
 private final class Mutex<T>: @unchecked Sendable {

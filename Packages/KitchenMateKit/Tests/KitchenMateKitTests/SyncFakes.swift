@@ -2,21 +2,21 @@ import Foundation
 @testable import KitchenMateKit
 
 actor InMemoryStore: SyncStore {
-    var cursors: [SyncTable: String] = [:]
+    var cursors: [SyncTable: PGTimestamp] = [:]
     var rows: [String: MirrorRecord] = [:]
     var items: [OutboxItem] = []
     private var nextSeq = 1
-    private func key(_ t: SyncTable, _ id: UUID) -> String { "\(t.rawValue)/\(id)" }
+    private func key(_ r: RowID) -> String { "\(r.table.rawValue)/\(r.id)" }
 
-    func cursor(_ table: SyncTable) -> String? { cursors[table] }
-    func setCursor(_ table: SyncTable, _ value: String) { cursors[table] = value }
-    func record(_ table: SyncTable, id: UUID) -> MirrorRecord? { rows[key(table, id)] }
-    func save(_ record: MirrorRecord) { rows[key(record.table, record.id)] = record }
-    func remove(_ table: SyncTable, id: UUID) { rows[key(table, id)] = nil }
+    func cursor(_ table: SyncTable) -> PGTimestamp? { cursors[table] }
+    func setCursor(_ table: SyncTable, _ value: PGTimestamp) { cursors[table] = value }
+    func record(_ row: RowID) -> MirrorRecord? { rows[key(row)] }
+    func save(_ record: MirrorRecord) { rows[key(record.row)] = record }
+    func remove(_ row: RowID) { rows[key(row)] = nil }
     func records(_ table: SyncTable) -> [MirrorRecord] { rows.values.filter { $0.table == table } }
     func purgeTombstones(before date: Date) {
         rows = rows.filter { _, r in
-            guard let d = r.deletedAt, let t = PGTimestamp.parse(d) else { return true }
+            guard let t = r.deletedAt?.seconds else { return true }
             return t >= date.timeIntervalSince1970
         }
     }
@@ -27,7 +27,7 @@ actor InMemoryStore: SyncStore {
     }
     func outbox() -> [OutboxItem] { items.sorted { $0.seq < $1.seq } }
     func removeOutbox(id: UUID) { items.removeAll { $0.id == id } }
-    func scheduleRetry(id: UUID, attempts: Int, at: Date) {
+    func recordFailure(id: UUID, attempts: Int, nextAttemptAt at: Date) {
         if let i = items.firstIndex(where: { $0.id == id }) { items[i].attempts = attempts; items[i].nextAttemptAt = at }
     }
 }
@@ -53,34 +53,34 @@ actor FakeRemote: RemoteBackend {
     func row(_ table: SyncTable, _ id: UUID) -> RemoteRow? { tables[table]?[id] }
     func ping() { continuation?.yield() }
 
-    private func stamp() -> String { clock += 1; return String(format: "2026-12-15T10:00:%02d.000000+00:00", clock) }
+    private func stamp() -> PGTimestamp { clock += 1; return PGTimestamp(String(format: "2026-12-15T10:00:%02d.000000+00:00", clock)) }
     private func gate(write: Bool = false) throws {
         if !online { throw RemoteError.transient }
-        if let rejectWith, write || !rejectOnlyWrites { throw RemoteError.rejected(rejectWith) }
+        if let rejectWith, write || !rejectOnlyWrites { throw RemoteError.rejected }
     }
 
-    func pull(_ table: SyncTable, since: String?, limit: Int) throws -> [RemoteRow] {
+    func pull(_ table: SyncTable, since: PGTimestamp?, limit: Int) throws -> [RemoteRow] {
         try gate()
         let all = (tables[table] ?? [:]).values.sorted { $0.updatedAt < $1.updatedAt }
         return Array(all.filter { since == nil || $0.updatedAt >= since! }.prefix(limit))
     }
-    func fetch(_ table: SyncTable, id: UUID) throws -> RemoteRow? { try gate(); if fetchOffline { throw RemoteError.transient }; return tables[table]?[id] }
-    func upsert(_ table: SyncTable, id: UUID, fields: Fields) throws {
+    func fetch(_ row: RowID) throws -> RemoteRow? { try gate(); if fetchOffline { throw RemoteError.transient }; return tables[row.table]?[row.id] }
+    func upsert(_ row: RowID, fields: Fields) throws {
         try gate(write: true)
-        log.append("upsert \(table.rawValue) \(fields)")
-        tables[table, default: [:]][id] = RemoteRow(id: id, updatedAt: stamp(), fields: fields)
+        log.append("upsert \(row.table.rawValue) \(fields)")
+        tables[row.table, default: [:]][row.id] = RemoteRow(id: row.id, updatedAt: stamp(), fields: fields)
         if failAfterApplying { throw RemoteError.transient }
     }
-    func update(_ table: SyncTable, id: UUID, fields: Fields) throws {
+    func update(_ row: RowID, fields: Fields) throws {
         try gate(write: true)
-        log.append("update \(table.rawValue) \(fields)")
-        guard var r = tables[table]?[id] else { throw RemoteError.rejected("no such row") }
+        log.append("update \(row.table.rawValue) \(fields)")
+        guard var r = tables[row.table]?[row.id] else { throw RemoteError.rejected }
         for (k, v) in fields {
-            if k == "deleted_at" { if case .string(let s) = v { r.deletedAt = s } else { r.deletedAt = nil } }
+            if k == "deleted_at" { if case .string(let s) = v { r.deletedAt = PGTimestamp(s) } else { r.deletedAt = nil } }
             else { r.fields[k] = v }
         }
         r.updatedAt = stamp()
-        tables[table]![id] = r
+        tables[row.table]![row.id] = r
         if failAfterApplying { throw RemoteError.transient }
     }
     func rpc(_ name: String, params: Fields) throws -> JSONValue {

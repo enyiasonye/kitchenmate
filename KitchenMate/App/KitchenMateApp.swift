@@ -1,12 +1,10 @@
 import KitchenMateKit
-import SwiftData
 import SwiftUI
 
 @main
 struct KitchenMateApp: App {
     @State private var session: SessionController?
-    @State private var sync: SyncEngine?
-    @State private var connectivity = ConnectivityMonitor()
+    @State private var lifecycle: SyncLifecycle?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -15,7 +13,7 @@ struct KitchenMateApp: App {
                 if let session {
                     switch session.state {
                     case .loading: ProgressView()
-                    case .signedIn: SyncGate(sync: sync) { RootTabView() }
+                    case .signedIn: SyncGate(sync: lifecycle?.engine) { RootTabView() }
                     case .signedOut, .needsReauth: SignInView(session: session)
                     }
                 } else {
@@ -30,26 +28,13 @@ struct KitchenMateApp: App {
                 let client = config.makeClient(role: .app, appIdentifierPrefix: prefix)
                 let controller = SessionController(backend: SupabaseAuthBackend(client: client))
                 session = controller
-                if let container = try? SyncStoreFactory.makeContainer() {
-                    sync = SyncEngine(store: SwiftDataSyncStore(modelContainer: container), remote: SupabaseRemote(client: client))
-                }
+                lifecycle = SyncLifecycle(engine: SyncEngine.supabase(client: client))
                 await controller.start()
             }
             .task(id: session?.state == .signedIn) {
-                guard session?.state == .signedIn, let sync else { return }
-                await sync.bootstrapAndStart()
-                if scenePhase == .active { sync.startRealtime() } // cold launch is already .active
-                connectivity.start { Task { @MainActor in await sync.refresh() } }
+                await lifecycle?.setSignedIn(session?.state == .signedIn, phase: scenePhase)
             }
-            .onChange(of: scenePhase) { _, phase in
-                guard session?.state == .signedIn, let sync else { return }
-                if phase == .active {
-                    sync.startRealtime()
-                    Task { await sync.refresh() }
-                } else {
-                    sync.stopRealtime()
-                }
-            }
+            .onChange(of: scenePhase) { _, phase in lifecycle?.scenePhaseChanged(phase) }
         }
     }
 }

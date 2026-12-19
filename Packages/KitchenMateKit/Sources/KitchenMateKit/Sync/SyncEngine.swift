@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+import OSLog
+
+private let syncLog = Logger(subsystem: "com.roehaus.kitchenmate", category: "sync")
 
 public enum SyncState: Equatable, Sendable {
     /// First launch: the blocking download screen shows until every table has been pulled once.
@@ -12,13 +15,14 @@ public enum SyncState: Equatable, Sendable {
 /// Local-first sync: SwiftData mirror, delta pulls, ordered idempotent outbox (ADR 6).
 @MainActor @Observable
 public final class SyncEngine {
-    public static let epoch = "1970-01-01T00:00:00+00:00"
     public static let pageSize = 500
     public static let saveFailedMessage = "Couldn't save that change."
 
     public private(set) var state: SyncState = .needsFirstDownload
     public private(set) var lastError: String?
     public private(set) var isRefreshing = false
+    /// True when the last pull could not reach the server for at least one table (offline, server trouble).
+    public private(set) var lastPullFailed = false
     /// Atomic rpc actions currently waiting for the server (drives the spinner).
     public private(set) var actionsInFlight = 0
     /// Bumped whenever the mirror changes, so views can reload.
@@ -45,11 +49,13 @@ public final class SyncEngine {
 
     // MARK: Lifecycle
 
-    /// Launch: block on the first download if needed, then refresh.
+    /// Launch (and retry after `.downloadFailed`): on the first download make sure the Household exists
+    /// (idempotent) and block on the full download, then refresh.
     public func start() async {
         if await isInitialDownloadComplete() {
             state = .ready
         } else {
+            _ = try? await remote.rpc("bootstrap_household", params: [:])
             await firstDownload()
             guard state == .ready else { return }
         }
@@ -99,15 +105,6 @@ public final class SyncEngine {
         state = .ready
     }
 
-    /// App entry after sign-in: make sure the Household exists (idempotent), then sync.
-    public func bootstrapAndStart() async {
-        _ = try? await remote.rpc("bootstrap_household", params: [:])
-        await start()
-    }
-
-    /// Retry after `.downloadFailed`.
-    public func retryFirstDownload() async { await start() }
-
     public func pullAll() async {
         if isPulling { pullRequested = true; return }
         isPulling = true
@@ -117,7 +114,14 @@ public final class SyncEngine {
         for op in reverts { await restore(op) }
         repeat {
             pullRequested = false
-            for table in SyncTable.allCases { try? await pull(table) }
+            var failed = false
+            for table in SyncTable.allCases {
+                do { try await pull(table) } catch {
+                    failed = true
+                    syncLog.info("pull of \(table.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                }
+            }
+            lastPullFailed = failed
         } while pullRequested
     }
 
@@ -127,42 +131,38 @@ public final class SyncEngine {
         var limit = Self.pageSize
         while true {
             let page = try await remote.pull(table, since: cursor, limit: limit)
-            var maxStamp = cursor ?? Self.epoch
-            for incoming in page {
-                await merge(incoming, into: table, pending: pending[Key(table, incoming.id)] ?? [])
-                if PGTimestamp.isLater(incoming.updatedAt, than: maxStamp) { maxStamp = incoming.updatedAt }
-            }
-            let advanced = maxStamp != (cursor ?? Self.epoch)
-            await store.setCursor(table, maxStamp)
-            cursor = maxStamp
-            revision += 1
+            let next = await apply(page, to: table, after: cursor, pending: pending)
+            let advanced = next != (cursor ?? .epoch)
+            cursor = next
             if page.count < limit { break }
             // `since` is inclusive: a full page sharing one timestamp cannot move the cursor, so widen it.
-            if !advanced { limit *= 2 } else { limit = Self.pageSize }
+            limit = advanced ? Self.pageSize : limit * 2
         }
+    }
+
+    /// Merges one page and stores the new cursor (the latest `updated_at` seen).
+    private func apply(_ page: [RemoteRow], to table: SyncTable, after cursor: PGTimestamp?,
+                       pending: [RowID: Set<String>]) async -> PGTimestamp {
+        var latest = cursor ?? .epoch
+        for incoming in page {
+            await merge(incoming, into: table, pending: pending[RowID(table, incoming.id)] ?? [])
+            latest = max(latest, incoming.updatedAt)
+        }
+        await store.setCursor(table, latest)
+        revision += 1
+        return latest
     }
 
     /// Server wins, except for fields with an unsent local edit, which keep the optimistic value.
     private func merge(_ incoming: RemoteRow, into table: SyncTable, pending: Set<String>) async {
-        var fields = incoming.fields
-        var deletedAt = incoming.deletedAt
-        if !pending.isEmpty, let local = await store.record(table, id: incoming.id) {
-            for f in pending {
-                if f == "deleted_at" { deletedAt = local.deletedAt }
-                else if let v = local.fields[f] { fields[f] = v }
-            }
-        }
-        await store.save(MirrorRecord(table: table, id: incoming.id, fields: fields,
-                                      updatedAt: incoming.updatedAt, deletedAt: deletedAt))
+        var record = MirrorRecord(table, from: incoming)
+        if !pending.isEmpty, let local = await store.record(record.row) { record.copy(pending, from: local) }
+        await store.save(record)
     }
 
-    struct Key: Hashable { let table: SyncTable; let id: UUID; init(_ t: SyncTable, _ i: UUID) { table = t; id = i } }
-
-    private func pendingFields() async -> [Key: Set<String>] {
-        var out: [Key: Set<String>] = [:]
-        for item in await store.outbox() {
-            out[Key(item.operation.table, item.operation.rowId), default: []].formUnion(item.operation.fields.keys)
-        }
+    private func pendingFields() async -> [RowID: Set<String>] {
+        var out: [RowID: Set<String>] = [:]
+        for item in await store.outbox() { out[item.operation.row, default: []].formUnion(item.operation.fields.keys) }
         return out
     }
 
@@ -171,7 +171,7 @@ public final class SyncEngine {
     /// Field edit: shown immediately, queued, sent in order. `deleted_at` makes it a soft delete.
     public func edit(_ table: SyncTable, id: UUID, fields: Fields) async {
         guard var record = await store.record(table, id: id) else { return }
-        applyLocally(fields, to: &record)
+        record.apply(fields)
         await store.save(record)
         revision += 1
         await store.enqueue(id: UUID(), .update(table: table, id: id, fields: fields), now: now())
@@ -180,7 +180,7 @@ public final class SyncEngine {
 
     /// New row, visible at once. `fields` must be the full row (household_id etc.).
     public func insert(_ table: SyncTable, id: UUID = UUID(), fields: Fields) async {
-        let local = MirrorRecord(table: table, id: id, fields: fields, updatedAt: SyncEngine.epoch)
+        let local = MirrorRecord(table: table, id: id, fields: fields, updatedAt: .epoch)
         await store.save(local)
         revision += 1
         await store.enqueue(id: UUID(), .upsert(table: table, id: id, fields: fields), now: now())
@@ -188,15 +188,7 @@ public final class SyncEngine {
     }
 
     public func softDelete(_ table: SyncTable, id: UUID) async {
-        let stamp = ISO8601DateFormatter().string(from: now())
-        await edit(table, id: id, fields: ["deleted_at": .string(stamp)])
-    }
-
-    private func applyLocally(_ fields: Fields, to record: inout MirrorRecord) {
-        for (k, v) in fields {
-            if k == "deleted_at" { if case .string(let s) = v { record.deletedAt = s } else { record.deletedAt = nil } }
-            else { record.fields[k] = v }
-        }
+        await edit(table, id: id, fields: [Column.deletedAt: .string(PGTimestamp(date: now()).text)])
     }
 
     /// Sends queued writes strictly in order. A transient failure stops the run (later writes may
@@ -215,9 +207,9 @@ public final class SyncEngine {
     /// One ordered pass over the outbox. Returns false when blocked on a failed write.
     private func flushPass() async -> Bool {
         for item in await store.outbox() {
-            if item.nextAttemptAt > now() { scheduleRetry(at: item.nextAttemptAt); return false }
+            if item.nextAttemptAt > now() { armRetryTimer(at: item.nextAttemptAt); return false }
             do {
-                try await send(item.operation)
+                try await item.operation.send(to: remote)
                 await store.removeOutbox(id: item.id)
             } catch RemoteError.rejected {
                 await store.removeOutbox(id: item.id)
@@ -225,22 +217,15 @@ public final class SyncEngine {
             } catch {
                 let attempts = item.attempts + 1
                 let at = now().addingTimeInterval(backoff.delay(afterFailures: attempts))
-                await store.scheduleRetry(id: item.id, attempts: attempts, at: at)
-                scheduleRetry(at: at)
+                await store.recordFailure(id: item.id, attempts: attempts, nextAttemptAt: at)
+                armRetryTimer(at: at)
                 return false
             }
         }
         return true
     }
 
-    private func send(_ op: OutboxOperation) async throws {
-        switch op {
-        case .upsert(let t, let id, let f): try await remote.upsert(t, id: id, fields: f)
-        case .update(let t, let id, let f): try await remote.update(t, id: id, fields: f)
-        }
-    }
-
-    private func scheduleRetry(at date: Date) {
+    private func armRetryTimer(at date: Date) {
         retryTask?.cancel()
         let delay = max(0, date.timeIntervalSince(now()))
         retryTask = Task { [weak self, sleep] in
@@ -254,8 +239,8 @@ public final class SyncEngine {
     private func revert(_ op: OutboxOperation) async {
         lastError = Self.saveFailedMessage
         // Later queued writes to a row the server never accepted can only fail too.
-        if case .upsert = op {
-            for later in await store.outbox() where later.operation.rowId == op.rowId && later.operation.table == op.table {
+        if op.kind == .upsert {
+            for later in await store.outbox() where later.operation.row == op.row {
                 await store.removeOutbox(id: later.id)
             }
         }
@@ -265,23 +250,19 @@ public final class SyncEngine {
     /// Puts the server's values back for the rejected fields only, so other pending edits on the row survive.
     private func restore(_ op: OutboxOperation) async {
         let server: RemoteRow?
-        do { server = try await remote.fetch(op.table, id: op.rowId) } catch {
+        do { server = try await remote.fetch(op.row) } catch {
             failedReverts.append(op) // offline right now: retried on the next pull
             return
         }
+        defer { revision += 1 }
         guard let server else {
-            if case .upsert = op { await store.remove(op.table, id: op.rowId) }
-            revision += 1
+            if op.kind == .upsert { await store.remove(op.row) }
             return
         }
-        let stillPending = await pendingFields()[Key(op.table, op.rowId)] ?? []
-        guard var local = await store.record(op.table, id: op.rowId) else { return }
-        for f in op.fields.keys where !stillPending.contains(f) {
-            if f == "deleted_at" { local.deletedAt = server.deletedAt }
-            else { local.fields[f] = server.fields[f] }
-        }
+        let stillPending = await pendingFields()[op.row] ?? []
+        guard var local = await store.record(op.row) else { return }
+        local.copy(op.fields.keys.filter { !stillPending.contains($0) }, from: MirrorRecord(op.table, from: server))
         await store.save(local)
-        revision += 1
     }
 
     public func clearError() { lastError = nil }

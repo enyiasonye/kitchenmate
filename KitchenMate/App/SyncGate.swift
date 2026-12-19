@@ -32,7 +32,7 @@ struct SyncGate<Content: View>: View {
                 } description: {
                     Text("Check your connection and try again.")
                 } actions: {
-                    Button("Try again") { Task { await sync.retryFirstDownload() } }
+                    Button("Try again") { Task { await sync.start() } }
                 }
             }
         } else {

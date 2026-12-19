@@ -12,7 +12,7 @@ import Testing
     let queue = await store.outbox()
     #expect(queue.map { $0.operation.fields["name"] } == [.string("a"), .string("b")])
 
-    await store.scheduleRetry(id: queue[0].id, attempts: 2, at: t0.addingTimeInterval(8))
+    await store.recordFailure(id: queue[0].id, attempts: 2, nextAttemptAt: t0.addingTimeInterval(8))
     await store.removeOutbox(id: queue[1].id)
     // A second store on the same container sees what the first persisted.
     let reopened = SwiftDataSyncStore(modelContainer: container)
