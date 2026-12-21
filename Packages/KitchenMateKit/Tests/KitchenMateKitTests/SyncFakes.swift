@@ -41,6 +41,7 @@ actor FakeRemote: RemoteBackend {
     var fetchOffline = false
     var failAfterApplying = false // simulate a lost response: the write lands but the client sees a failure
     var log: [String] = []
+    private var rpcCalls: [(name: String, params: Fields)] = []
     var clock = 0
     private var continuation: AsyncStream<Void>.Continuation?
 
@@ -84,8 +85,9 @@ actor FakeRemote: RemoteBackend {
         if failAfterApplying { throw RemoteError.transient }
     }
     func rpc(_ name: String, params: Fields) throws -> JSONValue {
-        try gate(); log.append("rpc \(name)"); return .string("ok")
+        try gate(); log.append("rpc \(name)"); rpcCalls.append((name, params)); return .string("ok")
     }
+    func calls(to name: String) -> [Fields] { rpcCalls.filter { $0.name == name }.map(\.params) }
     nonisolated func changes() -> AsyncStream<Void> {
         AsyncStream { c in Task { await self.setContinuation(c) } }
     }

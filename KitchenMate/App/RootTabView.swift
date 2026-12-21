@@ -20,6 +20,8 @@ struct RootTabView: View {
     @ViewBuilder private func content(for tab: AppTab) -> some View {
         if tab == .settings {
             SettingsView()
+        } else if tab == .groceries {
+            GroceriesView()
         } else {
             ScrollView {
                 ContentUnavailableView(tab.title, systemImage: tab.systemImage)

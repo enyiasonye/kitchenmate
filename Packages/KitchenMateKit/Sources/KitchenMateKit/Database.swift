@@ -1,8 +1,6 @@
 import Foundation
 import Supabase
 
-internal enum GraphqlPublicSchema {
-}
 internal enum PublicSchema {
   internal enum MemberRole: String, Codable, Hashable, Sendable {
     case owner = "owner"
@@ -221,6 +219,7 @@ internal enum PublicSchema {
     internal let kind: SourceKind
     internal let label: String?
     internal let recipeId: UUID?
+    internal let recipeRemoved: Bool
     internal let updatedAt: String
     internal enum CodingKeys: String, CodingKey {
       case amountText = "amount_text"
@@ -232,6 +231,7 @@ internal enum PublicSchema {
       case kind = "kind"
       case label = "label"
       case recipeId = "recipe_id"
+      case recipeRemoved = "recipe_removed"
       case updatedAt = "updated_at"
     }
   }
@@ -245,6 +245,7 @@ internal enum PublicSchema {
     internal let kind: SourceKind
     internal let label: String?
     internal let recipeId: UUID?
+    internal let recipeRemoved: Bool?
     internal let updatedAt: String?
     internal enum CodingKeys: String, CodingKey {
       case amountText = "amount_text"
@@ -256,6 +257,7 @@ internal enum PublicSchema {
       case kind = "kind"
       case label = "label"
       case recipeId = "recipe_id"
+      case recipeRemoved = "recipe_removed"
       case updatedAt = "updated_at"
     }
   }
@@ -269,6 +271,7 @@ internal enum PublicSchema {
     internal let kind: SourceKind?
     internal let label: String?
     internal let recipeId: UUID?
+    internal let recipeRemoved: Bool?
     internal let updatedAt: String?
     internal enum CodingKeys: String, CodingKey {
       case amountText = "amount_text"
@@ -280,6 +283,7 @@ internal enum PublicSchema {
       case kind = "kind"
       case label = "label"
       case recipeId = "recipe_id"
+      case recipeRemoved = "recipe_removed"
       case updatedAt = "updated_at"
     }
   }
