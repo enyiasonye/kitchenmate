@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(21);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@a.test'),
@@ -23,15 +23,19 @@ select lives_ok($$select public.add_grocery_entries('[
 update public.grocery_entries set push_state = 'sent', ticked = true where item_id = '00000000-0000-0000-0000-000000000001';
 
 select public.add_grocery_entries('[{"item_id":"00000000-0000-0000-0000-000000000001","count":2,"sources":[{"id":"00000000-0000-0000-0000-0000000000f1","kind":"cookidoo"}]}]');
+select results_eq($$select push_state::text, ticked from public.grocery_entries where item_id = '00000000-0000-0000-0000-000000000001'$$,
+  $$values ('sent', true)$$, 'a repeated call changes nothing');
+select public.add_grocery_entries('[{"item_id":"00000000-0000-0000-0000-000000000001","count":2,"sources":[{"id":"00000000-0000-0000-0000-0000000000f1","kind":"cookidoo"},{"kind":"manual"}]}]');
 select results_eq($$select buy_count, push_state::text, ticked from public.grocery_entries where item_id = '00000000-0000-0000-0000-000000000001'$$,
-  $$values (3, 'sent', false)$$, 'one entry per Item: the larger count stays, unticked, still sent');
+  $$values (3, 'pending', false)$$, 'one entry per Item: the larger count stays; wanted again after ticking');
 select is((select count(*)::int from public.grocery_entry_sources where kind = 'cookidoo'), 1, 'a repeated source is recorded once');
 
+update public.grocery_entries set push_state = 'sent' where item_id = '00000000-0000-0000-0000-000000000001';
 select public.add_grocery_entries('[{"item_id":"00000000-0000-0000-0000-000000000001","count":5}]');
 select results_eq($$select buy_count, push_state::text from public.grocery_entries where item_id = '00000000-0000-0000-0000-000000000001'$$,
   $$values (5, 'pending')$$, 'a raised count is pending again');
 
-select public.add_grocery_entries('[{"text":"party HATS","count":99,"sources":[{"kind":"reminder","external_ref":"r1"}]}]');
+select public.add_grocery_entries('[{"text":"party HATS","count":99,"sources":[{"kind":"reminder","external_ref":"r1"},{"kind":"manual"}]}]');
 select results_eq($$select unresolved_text, buy_count from public.grocery_entries where item_id is null$$,
   $$values ('Party hats', 20)$$, 'unresolved text max-merges ignoring case, count capped at 20');
 select is((select count(*)::int from public.grocery_entry_sources where external_ref = 'r1'), 1, 'a reminder is recorded once');

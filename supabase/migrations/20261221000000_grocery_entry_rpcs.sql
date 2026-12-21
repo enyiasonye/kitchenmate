@@ -21,6 +21,14 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(hid::text, 0));
 
   for wanted in select * from jsonb_array_elements(p_entries) loop
+    -- Every source already recorded: a retry, or a reminder taken before. Leave the list alone.
+    continue when jsonb_array_length(coalesce(wanted->'sources', '[]')) > 0 and not exists (
+      select 1 from jsonb_array_elements(wanted->'sources') s
+      where not exists (
+        select 1 from public.grocery_entry_sources g
+        where g.household_id = hid and (g.id = (s->>'id')::uuid
+          or (g.deleted_at is null and g.kind = (s->>'kind')::public.source_kind and g.external_ref = s->>'external_ref'))));
+
     v_item := (wanted->>'item_id')::uuid;
     v_text := case when v_item is null then nullif(btrim(wanted->>'text'), '') end;
     v_count := least(greatest(coalesce((wanted->>'count')::int, 1), 1), 20);
@@ -45,8 +53,9 @@ begin
     else
       update public.grocery_entries set
         buy_count = greatest(entry.buy_count, v_count),
-        -- A raised count has to be sent again.
-        push_state = case when v_count > entry.buy_count then 'pending' else entry.push_state end,
+        -- A raised count has to be sent again; so does something wanted again after it was ticked off,
+        -- or Done shopping would clear it.
+        push_state = case when v_count > entry.buy_count or entry.ticked then 'pending' else entry.push_state end,
         ticked = false
         where id = entry.id;
     end if;
@@ -88,7 +97,8 @@ begin
     update public.grocery_entries set
       buy_count = greatest(same.buy_count, mine.buy_count),
       push_state = case when mine.buy_count > same.buy_count then 'pending' else same.push_state end,
-      ticked = same.ticked and mine.ticked
+      ticked = same.ticked and mine.ticked,
+      one_time_product_id = coalesce(same.one_time_product_id, mine.one_time_product_id)
       where id = same.id;
     update public.grocery_entry_sources set entry_id = same.id where entry_id = mine.id;
     update public.grocery_entries set deleted_at = now() where id = mine.id;

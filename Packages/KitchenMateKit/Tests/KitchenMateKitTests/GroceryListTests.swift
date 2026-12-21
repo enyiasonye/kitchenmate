@@ -130,3 +130,28 @@ private func seedSource(_ store: InMemoryStore, entry: UUID, kind: String, remov
     #expect(await remote.calls(to: "resolve_grocery_entry") == [["p_entry": .string(entry.uuidString), "p_item": .string(item.uuidString)]])
     #expect(await remote.calls(to: "done_shopping").count == 1)
 }
+
+@MainActor @Test func doneShoppingWaitsForATickStillBeingSent() async throws {
+    let (engine, store, remote) = await makeEngine()
+    let id = await seedEntry(store, remote, text: "soap")
+    await remote.setHoldWrites(true)
+    let tick = Task { await engine.setTicked(true, entry: id) }
+    while await store.outbox().isEmpty { await Task.yield() }
+    let done = Task { try await engine.doneShopping() }
+    for _ in 0..<50 { await Task.yield() }
+    await remote.setHoldWrites(false)
+    await tick.value
+    try await done.value
+    #expect(await remote.calls(to: "done_shopping").count == 1)
+}
+
+@MainActor @Test func unresolvedTextDifferingOnlyByPluralJoinsTheListedEntry() async throws {
+    let (engine, store, remote) = await makeEngine()
+    await seedEntry(store, remote, text: "party hat")
+    try await engine.addGroceryEntry("Party hats!")
+    let call = try #require(await remote.calls(to: "add_grocery_entries").first)
+    guard case .array(let rows)? = call["p_entries"], case .object(let row)? = rows.first else {
+        Issue.record("no entry"); return
+    }
+    #expect(row["text"] == .string("party hat"))
+}

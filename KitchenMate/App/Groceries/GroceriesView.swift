@@ -7,7 +7,7 @@ struct GroceriesView: View {
     @State private var adding = false
     @State private var newText = ""
     @State private var picking: GroceryEntry?
-    @State private var shown: UUID?
+    @State private var detailEntry: UUID?
     @State private var finishing = false
     @State private var error: String?
 
@@ -32,7 +32,7 @@ struct GroceriesView: View {
         }
         .refreshable { await sync.refresh() }
         .toolbar {
-            Button("Add", systemImage: "plus") { newText = ""; adding = true }
+            Button("Add", systemImage: "plus") { adding = true }
             Menu("More", systemImage: "ellipsis") {
                 Button("Done shopping", systemImage: "checkmark.circle") { finishing = true }
                     .disabled(!list.entries.contains { $0.ticked || $0.pushState == .sent })
@@ -43,9 +43,10 @@ struct GroceriesView: View {
         }
         .alert("Add to Grocery List", isPresented: $adding) {
             TextField("Milk", text: $newText)
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { newText = "" }
             Button("Add") {
-                Task { _ = await attempt($error) { try await sync.addGroceryEntry(newText) } }
+                // A failed add keeps the text for the next try.
+                Task { if await attempt($error, { try await sync.addGroceryEntry(newText) }) { newText = "" } }
             }
         }
         .confirmationDialog("Done shopping?", isPresented: $finishing, titleVisibility: .visible) {
@@ -60,7 +61,7 @@ struct GroceriesView: View {
                 Task { _ = await attempt($error) { try await sync.resolveEntry(entry.id, to: item) } }
             }
         }
-        .navigationDestination(item: $shown) { GroceryEntryView(id: $0) }
+        .navigationDestination(item: $detailEntry) { GroceryEntryView(id: $0) }
         .itemErrorAlert($error)
         .task(id: sync.revision) { list = await sync.groceryList() }
     }
@@ -76,7 +77,7 @@ struct GroceriesView: View {
             .accessibilityLabel(entry.ticked ? "Untick \(entry.name)" : "Tick \(entry.name)")
 
             Button {
-                if entry.itemId == nil { picking = entry } else { shown = entry.id }
+                if entry.itemId == nil { picking = entry } else { detailEntry = entry.id }
             } label: {
                 HStack {
                     VStack(alignment: .leading) {
@@ -99,7 +100,7 @@ struct GroceriesView: View {
             Button("Delete", role: .destructive) { Task { await sync.removeEntry(entry.id) } }
         }
         .contextMenu {
-            Button("Details", systemImage: "info.circle") { shown = entry.id }
+            Button("Details", systemImage: "info.circle") { detailEntry = entry.id }
         }
     }
 }

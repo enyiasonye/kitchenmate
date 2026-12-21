@@ -39,7 +39,12 @@ public extension SyncEngine {
         if let item = await itemCatalog().match(text) {
             entry["item_id"] = .string(item.id.uuidString)
         } else {
-            entry["text"] = .string(text)
+            // The server only compares case, so reuse the listed wording for plurals and punctuation.
+            let key = PhraseMatcher.normalize(text)
+            let listed = await groceryList().entries.first {
+                $0.itemId == nil && !key.isEmpty && PhraseMatcher.normalize($0.name) == key
+            }
+            entry["text"] = .string(listed?.name ?? text)
         }
         try await perform("add_grocery_entries", params: ["p_entries": .array([.object(entry)])])
     }
