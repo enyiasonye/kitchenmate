@@ -8,15 +8,23 @@ struct RootTabView: View {
         TabView {
             ForEach(AppTab.allCases) { tab in
                 NavigationStack {
-                    ScrollView {
-                        ContentUnavailableView(tab.title, systemImage: tab.systemImage)
-                    }
-                    .refreshable { await sync.refresh() }
-                    .navigationTitle(tab.title)
+                    content(for: tab)
+                        .navigationTitle(tab.title)
                 }
                 .tabItem { Label(tab.title, systemImage: tab.systemImage) }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+    }
+
+    @ViewBuilder private func content(for tab: AppTab) -> some View {
+        if tab == .settings {
+            SettingsView()
+        } else {
+            ScrollView {
+                ContentUnavailableView(tab.title, systemImage: tab.systemImage)
+            }
+            .refreshable { await sync.refresh() }
+        }
     }
 }
