@@ -12,10 +12,13 @@ public enum PhraseMatcher {
         return text.split(separator: " ").map { singular(String($0)) }.joined(separator: " ")
     }
 
-    private static let irregular = ["leaves": "leaf", "halves": "half", "loaves": "loaf"]
+    private static let irregular = [
+        "leaves": "leaf", "halves": "half", "loaves": "loaf",
+        "chilies": "chili", "chilis": "chili", "kiwis": "kiwi",
+    ]
     /// Singulars ending in "e" that the suffix rules below would cut too short.
     private static let endsInE: Set<String> = [
-        "pie", "cookie", "brownie", "veggie", "smoothie", "quiche", "brioche", "mousse",
+        "pie", "cookie", "brownie", "veggie", "smoothie", "quiche", "brioche", "ganache", "mousse",
     ]
 
     private static func singular(_ word: String) -> String {

@@ -80,9 +80,9 @@ public extension SyncEngine {
         let key = PhraseMatcher.normalize(phrase)
         guard !key.isEmpty else { throw ItemError.emptyPhrase }
         guard key != alias.phrase else { return }
-        if let other = catalog.alias(for: key), let owner = catalog.item(other.itemId) {
-            throw ItemError.phraseTaken(by: owner.name)
-        }
+        try await requireFree(key, for: alias.itemId)
+        // Anything still holding it belongs to a deleted Item.
+        if let stale = catalog.alias(for: key), stale.id != id { await deleteAlias(stale.id) }
         await edit(.aliases, id: id, fields: ["phrase": .string(key)])
     }
 
@@ -118,8 +118,8 @@ public extension SyncEngine {
     private func requireFree(_ phrase: String, for item: UUID) async throws {
         let catalog = await itemCatalog()
         if let alias = catalog.alias(for: PhraseMatcher.normalize(phrase)), alias.itemId != item,
-           let owner = catalog.item(alias.itemId) {
-            throw ItemError.phraseTaken(by: owner.name)
+           let holder = catalog.item(alias.itemId) {
+            throw ItemError.phraseTaken(by: holder.name)
         }
     }
 

@@ -77,6 +77,17 @@ private let household = UUID()
     await #expect(throws: ItemError.phraseTaken(by: "Cream")) { try await engine.renameItem(milk, to: "cream") }
 }
 
+@MainActor @Test func aPhraseLeftOnADeletedItemIsReclaimedNotDuplicated() async throws {
+    let (engine, _, _) = await makeEngine()
+    let gone = try await engine.createItem(named: "Gone")
+    await engine.softDelete(.items, id: gone)
+    #expect(await engine.itemCatalog().match("gone") == nil)
+    let milk = try await engine.createItem(named: "Milk", phrase: "gone")
+    let catalog = await engine.itemCatalog()
+    #expect(catalog.match("gone")?.id == milk)
+    #expect(catalog.aliases.filter { $0.phrase == "gone" }.count == 1)
+}
+
 @Test func suggestionsPutItemsSharingAWordFirst() {
     let catalog = ItemCatalog(
         items: [Item(id: UUID(), name: "Apples", usuallyHave: false), Item(id: UUID(), name: "Oat Milk", usuallyHave: false)],

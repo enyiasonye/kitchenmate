@@ -4,7 +4,7 @@ import SwiftUI
 extension View {
     /// Says why an Item or Alias change did not happen.
     func itemErrorAlert(_ message: Binding<String?>) -> some View {
-        alert("Couldn't save that change.", isPresented: Binding(
+        alert(SyncEngine.saveFailedMessage, isPresented: Binding(
             get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(message.wrappedValue ?? "") }

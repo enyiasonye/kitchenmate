@@ -23,6 +23,10 @@ import Testing
     ("asparagus", "asparagus"),
     ("swiss", "swiss"),
     ("gas", "gas"),
+    ("chilies", "chili"),
+    ("chilis", "chili"),
+    ("kiwis", "kiwi"),
+    ("ganaches", "ganache"),
     ("!!!", ""),
 ])
 func normalisesPhrases(input: String, expected: String) {

@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(22);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@a.test'),
@@ -26,6 +26,8 @@ insert into public.grocery_entries (id, household_id, item_id, buy_count, push_s
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000aaaa', '00000000-0000-0000-0000-000000000001', 3, 'pending', false),
   ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000aaaa', '00000000-0000-0000-0000-000000000002', 1, 'sent', true),
   ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-00000000aaaa', '00000000-0000-0000-0000-000000000004', 2, 'sent', false);
+update public.grocery_entries set quantity_last_sent = 2 where id = '00000000-0000-0000-0000-0000000000e1';
+update public.grocery_entries set quantity_last_sent = 1 where id = '00000000-0000-0000-0000-0000000000e2';
 insert into public.grocery_entry_sources (household_id, entry_id, kind, label) values
   ('00000000-0000-0000-0000-00000000aaaa', '00000000-0000-0000-0000-0000000000e1', 'manual', 'from whole');
 
@@ -47,6 +49,9 @@ select results_eq($$select id, buy_count, push_state::text, ticked from public.g
   $$values ('00000000-0000-0000-0000-0000000000e2'::uuid, 3, 'pending', false)$$, 'entries max-merge into one, pending again and unticked');
 select is((select entry_id from public.grocery_entry_sources where label = 'from whole'), '00000000-0000-0000-0000-0000000000e2'::uuid, 'sources follow');
 
+select is((select quantity_last_sent from public.grocery_entries where id = '00000000-0000-0000-0000-0000000000e2'), 2, 'what was already sent is remembered');
+select lives_ok($$select public.merge_items('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002')$$, 'repeating a merge is harmless');
+
 select lives_ok($$select public.merge_items('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003')$$, 'merge with one entry');
 select results_eq($$select item_id, buy_count, push_state::text from public.grocery_entries where id = '00000000-0000-0000-0000-0000000000e4'$$,
   $$values ('00000000-0000-0000-0000-000000000003'::uuid, 2, 'sent')$$, 'the lone entry is repointed unchanged');
@@ -56,6 +61,12 @@ select is((select count(*)::int from public.aliases where item_id = '00000000-00
 select results_eq($$select item_id, unresolved_text from public.grocery_entries where id = '00000000-0000-0000-0000-0000000000e2'$$,
   $$values (null::uuid, 'Milk')$$, 'its entry becomes unresolved under its name');
 select isnt((select deleted_at from public.items where id = '00000000-0000-0000-0000-000000000002'), null, 'the Item is deleted');
+
+select lives_ok($$select public.delete_item('00000000-0000-0000-0000-000000000002')$$, 'repeating a delete is harmless');
+insert into public.grocery_entries (household_id, unresolved_text, buy_count) values ('00000000-0000-0000-0000-00000000aaaa', 'eggs', 5);
+select public.delete_item('00000000-0000-0000-0000-000000000003');
+select results_eq($$select unresolved_text, buy_count from public.grocery_entries where lower(unresolved_text) = 'eggs' and deleted_at is null$$,
+  $$values ('eggs', 5)$$, 'no second entry for the same unresolved text');
 
 reset role;
 select lives_ok($$delete from public.items where deleted_at is not null$$, 'the 30-day purge can remove deleted Items');

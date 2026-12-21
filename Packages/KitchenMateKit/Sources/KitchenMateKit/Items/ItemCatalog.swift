@@ -51,8 +51,9 @@ public struct ItemCatalog: Sendable {
         return related + shown.filter { !related.contains($0) }
     }
 
-    /// The live alias holding an already normalised phrase. Aliases of deleted Items don't count.
+    /// The live alias row holding an already normalised phrase, even one left pointing at a deleted
+    /// Item: it still owns the phrase in the database, so it has to be moved rather than duplicated.
     func alias(for normalized: String) -> Alias? {
-        aliases.first { $0.phrase == normalized && item($0.itemId) != nil }
+        aliases.first { $0.phrase == normalized }
     }
 }

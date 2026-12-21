@@ -62,12 +62,12 @@ struct ItemDetailView: View {
             }
         }
         .sheet(item: $moving) { alias in
-            ItemList(title: "Move “\(alias.phrase)”", items: otherItems) { target in
+            ItemChooser(title: "Move “\(alias.phrase)”", catalog: catalog, excluding: id) { target in
                 Task { await sync.moveAlias(alias.id, to: target.id) }
             }
         }
         .sheet(isPresented: $merging) {
-            ItemList(title: "Merge into", items: otherItems) { mergeTarget = $0 }
+            ItemChooser(title: "Merge into", catalog: catalog, excluding: id) { mergeTarget = $0 }
         }
         .confirmationDialog(
             "Merge into \(mergeTarget?.name ?? "")?",
@@ -90,8 +90,6 @@ struct ItemDetailView: View {
         .itemErrorAlert($error)
         .onDisappear { Task { await rename() } }
     }
-
-    private var otherItems: [Item] { catalog.items.filter { $0.id != id } }
 
     private var aliasSection: some View {
         Section("Aliases") {
@@ -132,10 +130,11 @@ struct ItemDetailView: View {
     }
 }
 
-/// Choose one of the given Items.
-private struct ItemList: View {
+/// Choose another Item, searchable by name or Alias.
+private struct ItemChooser: View {
     let title: String
-    let items: [Item]
+    let catalog: ItemCatalog
+    let excluding: UUID
     let onPick: (Item) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -143,7 +142,7 @@ private struct ItemList: View {
 
     var body: some View {
         NavigationStack {
-            List(ItemCatalog(items: items).suggestions(for: "", matching: query)) { item in
+            List(catalog.suggestions(for: "", matching: query).filter { $0.id != excluding }) { item in
                 Button(item.name) { dismiss(); onPick(item) }
                     .foregroundStyle(.primary)
             }
