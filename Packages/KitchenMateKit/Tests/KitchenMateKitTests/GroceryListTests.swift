@@ -155,3 +155,31 @@ private func seedSource(_ store: InMemoryStore, entry: UUID, kind: String, remov
     }
     #expect(row["text"] == .string("party hat"))
 }
+
+@MainActor @Test func confirmingAReviewAddsOnlyTickedRowsWithACookidooSourcePerLine() async throws {
+    let (engine, store, remote) = await makeEngine()
+    let oil = try await engine.createItem(named: "Olive oil")
+    let salt = try await engine.createItem(named: "Salt")
+    await engine.setUsuallyHave(true, item: salt)
+    await seedEntry(store, remote, text: "party hat")
+    var review = ReviewSheet(lines: CookidooList.parse("1 tbsp olive oil\n0.5 oz olive oil\n1 tsp salt\nParty hats"))
+    review.setBuyCount(3, for: try #require(review.rows(in: await engine.itemCatalog()).first { $0.itemId == oil }))
+
+    try await engine.addToGroceries(review, from: .cookidoo)
+    try await engine.addToGroceries(review, from: .cookidoo)
+
+    let calls = await remote.calls(to: "add_grocery_entries")
+    #expect(calls.count == 2 && calls.first == calls.last) // a retry repeats the same source ids
+    guard case .array(let values)? = calls.first?["p_entries"] else { Issue.record("no entries"); return }
+    let rows = values.compactMap { value -> Fields? in if case .object(let row) = value { row } else { nil } }
+    #expect(rows.count == 2)
+    let text = try #require(rows.first { $0["item_id"] == nil })
+    #expect(text["text"] == .string("party hat")) // the listed wording
+    let entry = try #require(rows.first { $0["item_id"] == .string(oil.uuidString) })
+    #expect(entry["count"] == .number(3))
+    guard case .array(let sources)? = entry["sources"] else { Issue.record("no sources"); return }
+    let fields = sources.compactMap { value -> Fields? in if case .object(let source) = value { source } else { nil } }
+    #expect(fields.map { $0["amount_text"] } == [.string("1 tbsp"), .string("0.5 oz")])
+    #expect(fields.allSatisfy { $0["kind"] == .string("cookidoo") })
+    #expect(await remote.calls(to: "begin_send").isEmpty) // never Sends
+}

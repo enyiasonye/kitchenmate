@@ -39,14 +39,33 @@ public extension SyncEngine {
         if let item = await itemCatalog().match(text) {
             entry["item_id"] = .string(item.id.uuidString)
         } else {
-            // The server only compares case, so reuse the listed wording for plurals and punctuation.
-            let key = PhraseMatcher.normalize(text)
-            let listed = await groceryList().entries.first {
-                $0.itemId == nil && !key.isEmpty && PhraseMatcher.normalize($0.name) == key
-            }
-            entry["text"] = .string(listed?.name ?? text)
+            entry["text"] = .string(listedWording(of: text, in: await groceryList()))
         }
         try await perform("add_grocery_entries", params: ["p_entries": .array([.object(entry)])])
+    }
+
+    /// Confirm on the review sheet: adds the ticked rows, max-merging. Never Sends.
+    func addToGroceries(_ review: ReviewSheet, from kind: GrocerySource.Kind) async throws {
+        let catalog = await itemCatalog()
+        let list = await groceryList()
+        let entries = review.rows(in: catalog).filter(\.ticked).map { row -> JSONValue in
+            var entry: Fields = [
+                "count": .number(Double(row.buyCount)),
+                "sources": .array(row.lines.map { line in
+                    var source: Fields = ["id": .string(line.id.uuidString), "kind": .string(kind.rawValue)]
+                    if let amount = line.ingredient.amountText { source["amount_text"] = .string(amount) }
+                    return .object(source)
+                }),
+            ]
+            if let item = row.itemId {
+                entry["item_id"] = .string(item.uuidString)
+            } else {
+                entry["text"] = .string(listedWording(of: row.name, in: list))
+            }
+            return .object(entry)
+        }
+        guard !entries.isEmpty else { return }
+        try await perform("add_grocery_entries", params: ["p_entries": .array(entries)])
     }
 
     /// Gives an unresolved entry its Item, max-merging into an entry that already lists it.
@@ -78,6 +97,14 @@ public extension SyncEngine {
     func doneShopping() async throws {
         try await perform("done_shopping")
     }
+}
+
+/// The server only compares case, so reuse the listed wording for plurals and punctuation.
+private func listedWording(of text: String, in list: GroceryList) -> String {
+    let key = PhraseMatcher.normalize(text)
+    return list.entries.first {
+        $0.itemId == nil && !key.isEmpty && PhraseMatcher.normalize($0.name) == key
+    }?.name ?? text
 }
 
 private extension Fields {

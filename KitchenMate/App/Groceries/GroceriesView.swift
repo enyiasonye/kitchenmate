@@ -9,6 +9,7 @@ struct GroceriesView: View {
     @State private var picking: GroceryEntry?
     @State private var detailEntry: UUID?
     @State private var finishing = false
+    @State private var pasting = false
     @State private var error: String?
 
     var body: some View {
@@ -34,6 +35,7 @@ struct GroceriesView: View {
         .toolbar {
             Button("Add", systemImage: "plus") { adding = true }
             Menu("More", systemImage: "ellipsis") {
+                Button("Paste Cookidoo list", systemImage: "doc.on.clipboard") { pasting = true }
                 Button("Done shopping", systemImage: "checkmark.circle") { finishing = true }
                     .disabled(!list.entries.contains { $0.ticked || $0.pushState == .sent })
                 Button("Remove unused", systemImage: "trash") { Task { await sync.removeUnused() } }
@@ -56,6 +58,7 @@ struct GroceriesView: View {
         } message: {
             Text("Your HEB cart is not changed.")
         }
+        .sheet(isPresented: $pasting) { PasteCookidooSheet() }
         .sheet(item: $picking) { entry in
             ItemPickerSheet(phrase: entry.name) { item in
                 Task { _ = await attempt($error) { try await sync.resolveEntry(entry.id, to: item) } }
