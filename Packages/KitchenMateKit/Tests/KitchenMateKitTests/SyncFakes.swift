@@ -39,13 +39,16 @@ actor FakeRemote: RemoteBackend {
     var rejectWith: String?
     var rejectOnlyWrites = false
     var fetchOffline = false
+    var holdWrites = false
     var failAfterApplying = false // simulate a lost response: the write lands but the client sees a failure
     var log: [String] = []
+    private var rpcCalls: [(name: String, params: Fields)] = []
     var clock = 0
     private var continuation: AsyncStream<Void>.Continuation?
 
     func setOnline(_ v: Bool) { online = v }
     func setReject(_ m: String?) { rejectWith = m }
+    func setHoldWrites(_ v: Bool) { holdWrites = v }
     func setFetchOffline(_ v: Bool) { fetchOffline = v }
     func setRejectOnlyWrites(_ v: Bool) { rejectOnlyWrites = v }
     func setFailAfterApplying(_ v: Bool) { failAfterApplying = v }
@@ -71,7 +74,8 @@ actor FakeRemote: RemoteBackend {
         tables[row.table, default: [:]][row.id] = RemoteRow(id: row.id, updatedAt: stamp(), fields: fields)
         if failAfterApplying { throw RemoteError.transient }
     }
-    func update(_ row: RowID, fields: Fields) throws {
+    func update(_ row: RowID, fields: Fields) async throws {
+        while holdWrites { await Task.yield() }
         try gate(write: true)
         log.append("update \(row.table.rawValue) \(fields)")
         guard var r = tables[row.table]?[row.id] else { throw RemoteError.rejected }
@@ -84,8 +88,9 @@ actor FakeRemote: RemoteBackend {
         if failAfterApplying { throw RemoteError.transient }
     }
     func rpc(_ name: String, params: Fields) throws -> JSONValue {
-        try gate(); log.append("rpc \(name)"); return .string("ok")
+        try gate(); log.append("rpc \(name)"); rpcCalls.append((name, params)); return .string("ok")
     }
+    func calls(to name: String) -> [Fields] { rpcCalls.filter { $0.name == name }.map(\.params) }
     nonisolated func changes() -> AsyncStream<Void> {
         AsyncStream { c in Task { await self.setContinuation(c) } }
     }

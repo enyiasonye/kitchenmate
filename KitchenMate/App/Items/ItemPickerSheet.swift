@@ -23,7 +23,11 @@ struct ItemPickerSheet: View {
                 }
                 ForEach(catalog.suggestions(for: phrase, matching: query)) { item in
                     Button(item.name) {
-                        finish { try await sync.saveAlias(phrase, for: item.id); return item.id }
+                        finish {
+                            // Text like "🎂" has nothing to remember as an Alias.
+                            if !PhraseMatcher.normalize(phrase).isEmpty { try await sync.saveAlias(phrase, for: item.id) }
+                            return item.id
+                        }
                     }
                     .foregroundStyle(.primary)
                 }

@@ -35,6 +35,7 @@ public final class SyncEngine {
     private let backoff: Backoff
     private var isFlushing = false
     private var flushRequested = false
+    private var flushWaiters: [CheckedContinuation<Void, Never>] = []
     private var failedReverts: [OutboxOperation] = []
     private var isPulling = false
     private var pullRequested = false
@@ -194,9 +195,18 @@ public final class SyncEngine {
     /// Sends queued writes strictly in order. A transient failure stops the run (later writes may
     /// depend on it) and schedules a retry with backoff; a rejection drops the write and reverts it.
     public func flushOutbox() async {
-        if isFlushing { flushRequested = true; return } // picked up by the running flush's next pass
+        if isFlushing {
+            // Picked up by the running flush's next pass; wait for it, so `perform` sees the result.
+            flushRequested = true
+            await withCheckedContinuation { flushWaiters.append($0) }
+            return
+        }
         isFlushing = true
-        defer { isFlushing = false }
+        defer {
+            isFlushing = false
+            flushWaiters.forEach { $0.resume() }
+            flushWaiters = []
+        }
         retryTask?.cancel(); retryTask = nil
         repeat {
             flushRequested = false
