@@ -25,6 +25,7 @@ public struct ReviewSheet: Sendable {
         let id = UUID()
         let ingredient: ParsedIngredient
         /// The normalised name, else the name itself for text like "🎂".
+        var textId: String { "text:\(key)" }
         var key: String {
             let normalized = PhraseMatcher.normalize(ingredient.name)
             return normalized.isEmpty ? ingredient.name : normalized
@@ -40,28 +41,27 @@ public struct ReviewSheet: Sendable {
         self.lines = lines.map { Line(ingredient: $0) }
     }
 
-    public var isEmpty: Bool { lines.isEmpty }
-
     /// Sorted by section and then name.
     public func rows(in catalog: ItemCatalog) -> [ReviewRow] {
         var order: [String] = []
         var groups: [String: (item: Item?, lines: [Line])] = [:]
         for line in lines {
             let item = assigned[line.key].flatMap(catalog.item) ?? catalog.match(line.ingredient.name)
-            let id = item?.id.uuidString ?? "text:\(line.key)"
+            let id = item?.id.uuidString ?? line.textId
             if groups[id] == nil { order.append(id) }
             groups[id, default: (item, [])].lines.append(line)
         }
         let rows = order.compactMap { id -> ReviewRow? in
             guard let (item, lines) = groups[id] else { return nil }
             // A choice made before the row had its Item is remembered under the line's name.
-            let keys = [id] + lines.map { "text:\($0.key)" }
+            let keys = [id] + lines.map(\.textId)
             let section: ReviewSection = if let item { item.usuallyHave ? .usuallyHave : .toBuy } else { .needsItem }
             return ReviewRow(
                 id: id, itemId: item?.id, name: item?.name ?? lines[0].ingredient.name, section: section,
                 amounts: lines.compactMap(\.ingredient.amountText),
                 ticked: keys.lazy.compactMap { ticks[$0] }.first ?? (section != .usuallyHave),
-                buyCount: keys.compactMap { counts[$0] }.max() ?? GroceryEntry.buyCounts.lowerBound,
+                // The row's own count wins; else the largest set before its lines had this Item.
+                buyCount: counts[id] ?? keys.compactMap { counts[$0] }.max() ?? GroceryEntry.buyCounts.lowerBound,
                 lines: lines)
         }
         return ReviewSection.allCases.flatMap { section in
@@ -74,11 +74,11 @@ public struct ReviewSheet: Sendable {
 
     /// Back to the section's default, for a row about to change section.
     public mutating func resetTick(for row: ReviewRow) {
-        for key in [row.id] + row.lines.map({ "text:\($0.key)" }) { ticks[key] = nil }
+        for key in [row.id] + row.lines.map(\.textId) { ticks[key] = nil }
     }
 
     public mutating func setBuyCount(_ count: Int, for row: ReviewRow) {
-        counts[row.id] = min(max(count, GroceryEntry.buyCounts.lowerBound), GroceryEntry.buyCounts.upperBound)
+        counts[row.id] = GroceryEntry.clamped(count)
     }
 
     /// The owner picked an Item for an unmatched row.

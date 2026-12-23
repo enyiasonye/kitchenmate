@@ -40,9 +40,11 @@ public enum IngredientParser {
                 notes.append(String(size.1))
                 rest = rest[size.range.upperBound...].drop(while: \.isWhitespace)
             }
-            let word = rest.prefix { $0.isLetter || $0 == "." }
+            let word = rest.prefixMatch(of: /(?:fl\.?|fluid)\s*(?:oz\.?|ounces?)(?![a-z])/.ignoresCase())?.output
+                ?? rest.prefix { $0.isLetter || $0 == "." }
             var after = rest[word.endIndex...].drop(while: \.isWhitespace)
-            let spelled = word.lowercased().trimmingCharacters(in: ["."])
+            var spelled = word.lowercased().trimmingCharacters(in: ["."])
+            if word.contains(/^(?i:fl\.?|fluid)\s*(?i:o)/) { spelled = "fl oz" }
             let isOf = after.lowercased().hasPrefix("of ")
             if isOf { after = after.dropFirst(3) }
             // A unit needs something left over to be the name.
@@ -131,12 +133,16 @@ public enum IngredientParser {
                 let next = name.index(after: index)
                 if index > name.startIndex, name[name.index(before: index)].isNumber,
                    next < name.endIndex, name[next].isNumber { continue }
+                // "boneless, skinless chicken" is one name.
+                if let word = name[..<index].split(separator: " ").last, joined.contains(word.lowercased()) { continue }
                 return index
             default: break
             }
         }
         return nil
     }
+
+    private static let joined: Set<String> = ["boneless", "skinless"]
 
     /// US units and the counting words Cookidoo uses, by every spelling.
     private static let units: [String: String] = {
@@ -159,6 +165,6 @@ public enum IngredientParser {
     /// Measures that are not standard units, so they are kept as written.
     private static let otherMeasures: Set<String> = [
         "knob", "knobs", "handful", "handfuls", "sachet", "sachets", "cube", "cubes", "envelope", "envelopes",
-        "packet", "packets", "drop", "drops", "splash", "splashes", "container", "containers", "sheet", "sheets",
+        "packet", "packets", "tin", "tins", "tub", "tubs", "rasher", "rashers", "drop", "drops", "splash", "splashes", "container", "containers", "sheet", "sheets",
     ]
 }

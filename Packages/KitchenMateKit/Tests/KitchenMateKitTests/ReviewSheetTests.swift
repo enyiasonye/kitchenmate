@@ -57,3 +57,11 @@ private func sheet(_ lines: String...) -> ReviewSheet { ReviewSheet(lines: lines
     let moved = ItemCatalog(items: [updated], aliases: catalog.aliases)
     #expect(review.rows(in: moved).map(\.ticked) == [true])
 }
+
+@Test func aCountCanBeLoweredAfterTheRowGetsItsItem() throws {
+    var review = sheet("1 lb ground bird")
+    review.setBuyCount(5, for: try #require(review.rows(in: catalog).first))
+    review.assign(chicken.id, to: try #require(review.rows(in: catalog).first))
+    review.setBuyCount(4, for: try #require(review.rows(in: catalog).first))
+    #expect(review.rows(in: catalog).map(\.buyCount) == [4])
+}

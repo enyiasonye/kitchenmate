@@ -72,3 +72,14 @@ func standardUnits(line: String, unit: String, name: String) {
     #expect(found.note == "Frank's style & more")
     #expect(IngredientParser.unescape("a &bogus; b & c") == "a &bogus; b & c")
 }
+
+@Test(arguments: ["8 fl oz milk", "8 fl. oz. milk", "8 fluid ounces milk"])
+func fluidOuncesAreOneUnit(line: String) {
+    let found = parse(line)
+    #expect(found.unit == "fl oz" && found.unitRecognized && found.name == "milk")
+}
+
+@Test func aCommaBetweenAdjectivesIsNotANote() {
+    let found = parse("16 oz boneless, skinless chicken breasts, cubed")
+    #expect(found.name == "boneless, skinless chicken breasts" && found.note == "cubed")
+}

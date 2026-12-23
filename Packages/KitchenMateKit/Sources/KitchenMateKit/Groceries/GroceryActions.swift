@@ -77,7 +77,7 @@ public extension SyncEngine {
 
     /// Editing a sent (or failed) entry makes it pending again.
     func setBuyCount(_ count: Int, entry id: UUID) async {
-        let count = min(max(count, GroceryEntry.buyCounts.lowerBound), GroceryEntry.buyCounts.upperBound)
+        let count = GroceryEntry.clamped(count)
         await edit(.groceryEntries, id: id, fields: [
             "buy_count": .number(Double(count)), "push_state": .string(PushState.pending.rawValue),
         ])
