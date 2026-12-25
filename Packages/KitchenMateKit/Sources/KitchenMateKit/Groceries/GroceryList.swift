@@ -21,6 +21,7 @@ public struct GrocerySource: Identifiable, Hashable, Sendable {
 
 public struct GroceryEntry: Identifiable, Hashable, Sendable {
     public static let buyCounts = 1...20
+    static func clamped(_ count: Int) -> Int { min(max(count, buyCounts.lowerBound), buyCounts.upperBound) }
 
     public let id: UUID
     /// Nil while unresolved.

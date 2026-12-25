@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(23);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@a.test'),
@@ -13,7 +13,8 @@ insert into public.household_members (household_id, user_id, role) values
   ('00000000-0000-0000-0000-00000000bbbb', '00000000-0000-0000-0000-0000000000b1', 'owner');
 insert into public.items (id, household_id, name) values
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000aaaa', 'Milk'),
-  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000aaaa', 'Eggs');
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000aaaa', 'Eggs'),
+  ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000aaaa', 'Butter');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
@@ -69,6 +70,22 @@ select lives_ok($$select public.resolve_grocery_entry((select id from dairy), '0
 
 select public.done_shopping();
 select is((select count(*)::int from public.grocery_entries where deleted_at is null and push_state = 'sent'), 0, 'done shopping clears sent entries');
+
+-- Confirming a Cookidoo review (#51): max-merges into the listed entry and leaves the Store alone.
+select public.add_grocery_entries('[{"item_id":"00000000-0000-0000-0000-000000000003","count":2}]');
+update public.grocery_entries set push_state = 'sent', quantity_last_sent = 2
+  where item_id = '00000000-0000-0000-0000-000000000003' and deleted_at is null;
+select public.add_grocery_entries('[{"item_id":"00000000-0000-0000-0000-000000000003","count":1,"sources":[
+  {"id":"00000000-0000-0000-0000-0000000000c1","kind":"cookidoo","amount_text":"2 large"},
+  {"id":"00000000-0000-0000-0000-0000000000c2","kind":"cookidoo","amount_text":"1"}]}]');
+select results_eq($$select e.buy_count, e.quantity_last_sent, e.push_state::text, count(s.id)::int
+    from public.grocery_entries e join public.grocery_entry_sources s on s.entry_id = e.id and s.kind = 'cookidoo'
+    where e.item_id = '00000000-0000-0000-0000-000000000003' and e.deleted_at is null group by e.id$$,
+  $$values (2, 2, 'sent', 2)$$, 'a smaller Cookidoo count keeps the entry as sent and records each line');
+select public.add_grocery_entries('[{"item_id":"00000000-0000-0000-0000-000000000003","count":4,"sources":[{"kind":"cookidoo"}]}]');
+select results_eq($$select buy_count, quantity_last_sent, push_state::text from public.grocery_entries
+    where item_id = '00000000-0000-0000-0000-000000000003' and deleted_at is null$$,
+  $$values (4, 2, 'pending')$$, 'a larger one waits for Send; nothing is sent here');
 
 select * from finish();
 rollback;
