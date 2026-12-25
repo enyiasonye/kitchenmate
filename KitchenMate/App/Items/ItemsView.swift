@@ -12,7 +12,11 @@ struct ItemsView: View {
     var body: some View {
         let shown = catalog.suggestions(for: "", matching: query)
         List(shown) { item in
-            NavigationLink(value: item.id) {
+            // The destination travels with the link: this screen is itself pushed from Settings, and a
+            // value destination declared here did not resolve on device.
+            NavigationLink {
+                ItemDetailView(id: item.id)
+            } label: {
                 VStack(alignment: .leading) {
                     Text(item.name)
                     if item.usuallyHave {
@@ -31,7 +35,6 @@ struct ItemsView: View {
             }
         }
         .navigationTitle("Items")
-        .navigationDestination(for: UUID.self) { ItemDetailView(id: $0) }
         .searchable(text: $query)
         .refreshable { await sync.refresh() }
         .toolbar {
