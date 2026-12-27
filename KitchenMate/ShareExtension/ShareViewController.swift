@@ -31,9 +31,15 @@ final class ShareViewController: UIViewController {
         }
     }
 
+    /// Cookidoo's text arrives as the item's content: loading its plain-text attachment gives nothing
+    /// (device, 2026-12-26). Other apps may only attach it.
     private func sharedText() async -> String? {
+        let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
+        if let content = items.lazy.compactMap({ $0.attributedContentText?.string }).first(where: { !$0.isEmpty }) {
+            return content
+        }
         let type = UTType.plainText.identifier
-        let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        let providers = items.flatMap { $0.attachments ?? [] }
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type) }) else { return nil }
         return await withCheckedContinuation { continuation in
             _ = provider.loadObject(ofClass: String.self) { text, _ in continuation.resume(returning: text) }
