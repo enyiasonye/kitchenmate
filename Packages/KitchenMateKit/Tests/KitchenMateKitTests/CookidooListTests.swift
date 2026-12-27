@@ -43,8 +43,20 @@ ADDITIONAL ITEMS
     #expect(CookidooList.parse("  \n\n").isEmpty)
 }
 
+/// The indentation copied from a real share (2026-12-26): headers are indented too. Made-up contents.
+private let indentedSample = [
+    "    SPICES & SEASONINGS", "", "      0.5 tsp salt", "      sesame seeds",
+    "    MEAT", "", "      16 oz chicken thigh, boneless and skinless", "",
+    "  ADDITIONAL ITEMS", "    Uncrustables", "",
+].joined(separator: "\n")
+
+@Test func indentedHeadersAreStillHeaders() {
+    #expect(CookidooList.parse(indentedSample).map(\.name) == ["salt", "sesame seeds", "chicken thigh", "Uncrustables"])
+}
+
 @Test(arguments: [
     sample,
+    indentedSample,
     "MEAT\r\n\r\n    1 lb beef\r\n",
     "ADDITIONAL ITEMS\n\n    Uncrustables\n",
 ])
@@ -61,6 +73,7 @@ func sharedShoppingListsAreRecognised(text: String) {
     "MEAT\n\nSPICES\n",
     "Dinner plans\n\n    1 lb beef\n",
     "MEAT\n\n    1 lb beef\nsee you at 6\n",
+    "    MEAT\n\n    1 lb beef\n",
 ])
 func otherTextIsNotAShoppingList(text: String) {
     #expect(!CookidooList.recognises(text))
