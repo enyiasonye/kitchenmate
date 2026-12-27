@@ -15,6 +15,7 @@ struct RootTabView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .reviewsSharedLists()
     }
 
     @ViewBuilder private func content(for tab: AppTab) -> some View {

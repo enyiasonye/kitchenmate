@@ -44,6 +44,9 @@ targets:
       properties:
         CFBundleDisplayName: KitchenMate
         UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: com.roehaus.kitchenmate
+            CFBundleURLSchemes: [kitchenmate]
         ITSAppUsesNonExemptEncryption: false
         AppIdentifierPrefix: $(AppIdentifierPrefix)
         SUPABASE_URL: $(SUPABASE_URL)

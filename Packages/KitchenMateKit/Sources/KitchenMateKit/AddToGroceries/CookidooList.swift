@@ -15,6 +15,17 @@ public enum CookidooList {
         }
     }
 
+    /// Whether shared text has the list's layout: a category header first, then only headers and
+    /// indented item lines.
+    public static func recognises(_ text: String) -> Bool {
+        let lines = text.split(whereSeparator: \.isNewline)
+            .map { IngredientParser.unescape(String($0)) }
+            .filter { !$0.allSatisfy(\.isWhitespace) }
+        func isItem(_ line: String) -> Bool { line.first?.isWhitespace == true }
+        guard let first = lines.first, !isItem(first), isHeader(first), lines.contains(where: isItem) else { return false }
+        return lines.allSatisfy { isItem($0) || isHeader($0) }
+    }
+
     private static func isHeader(_ line: String) -> Bool {
         line.contains(where: \.isLetter) && !line.contains { $0.isLowercase || $0.isNumber }
     }
