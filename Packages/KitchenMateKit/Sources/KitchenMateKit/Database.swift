@@ -570,57 +570,159 @@ internal enum PublicSchema {
     }
   }
   internal struct StoreCredentialsSelect: Codable, Hashable, Sendable {
+    internal let chainStartedAt: String?
     internal let credential: String
+    internal let deadAt: String?
     internal let deletedAt: String?
     internal let expiresAt: String?
     internal let householdId: UUID
     internal let id: UUID
+    internal let lastRefreshedAt: String?
+    internal let nextRefreshAt: String?
+    internal let refreshLockId: UUID?
+    internal let refreshLockedUntil: String?
+    internal let refreshStep: Int32
     internal let storeId: String
     internal let updatedAt: String
     internal enum CodingKeys: String, CodingKey {
+      case chainStartedAt = "chain_started_at"
       case credential = "credential"
+      case deadAt = "dead_at"
       case deletedAt = "deleted_at"
       case expiresAt = "expires_at"
       case householdId = "household_id"
       case id = "id"
+      case lastRefreshedAt = "last_refreshed_at"
+      case nextRefreshAt = "next_refresh_at"
+      case refreshLockId = "refresh_lock_id"
+      case refreshLockedUntil = "refresh_locked_until"
+      case refreshStep = "refresh_step"
       case storeId = "store_id"
       case updatedAt = "updated_at"
     }
   }
   internal struct StoreCredentialsInsert: Codable, Hashable, Sendable {
+    internal let chainStartedAt: String?
     internal let credential: String
+    internal let deadAt: String?
     internal let deletedAt: String?
     internal let expiresAt: String?
     internal let householdId: UUID
     internal let id: UUID?
+    internal let lastRefreshedAt: String?
+    internal let nextRefreshAt: String?
+    internal let refreshLockId: UUID?
+    internal let refreshLockedUntil: String?
+    internal let refreshStep: Int32?
     internal let storeId: String
     internal let updatedAt: String?
     internal enum CodingKeys: String, CodingKey {
+      case chainStartedAt = "chain_started_at"
       case credential = "credential"
+      case deadAt = "dead_at"
       case deletedAt = "deleted_at"
       case expiresAt = "expires_at"
       case householdId = "household_id"
       case id = "id"
+      case lastRefreshedAt = "last_refreshed_at"
+      case nextRefreshAt = "next_refresh_at"
+      case refreshLockId = "refresh_lock_id"
+      case refreshLockedUntil = "refresh_locked_until"
+      case refreshStep = "refresh_step"
       case storeId = "store_id"
       case updatedAt = "updated_at"
     }
   }
   internal struct StoreCredentialsUpdate: Codable, Hashable, Sendable {
+    internal let chainStartedAt: String?
     internal let credential: String?
+    internal let deadAt: String?
     internal let deletedAt: String?
     internal let expiresAt: String?
     internal let householdId: UUID?
     internal let id: UUID?
+    internal let lastRefreshedAt: String?
+    internal let nextRefreshAt: String?
+    internal let refreshLockId: UUID?
+    internal let refreshLockedUntil: String?
+    internal let refreshStep: Int32?
     internal let storeId: String?
     internal let updatedAt: String?
     internal enum CodingKeys: String, CodingKey {
+      case chainStartedAt = "chain_started_at"
       case credential = "credential"
+      case deadAt = "dead_at"
       case deletedAt = "deleted_at"
       case expiresAt = "expires_at"
       case householdId = "household_id"
       case id = "id"
+      case lastRefreshedAt = "last_refreshed_at"
+      case nextRefreshAt = "next_refresh_at"
+      case refreshLockId = "refresh_lock_id"
+      case refreshLockedUntil = "refresh_locked_until"
+      case refreshStep = "refresh_step"
       case storeId = "store_id"
       case updatedAt = "updated_at"
+    }
+  }
+  internal struct StoreRefreshLogSelect: Codable, Hashable, Sendable {
+    internal let attemptedAt: String
+    internal let chainAge: String?
+    internal let error: String?
+    internal let householdId: UUID
+    internal let id: UUID
+    internal let idleGap: String?
+    internal let ok: Bool
+    internal let storeId: String
+    internal enum CodingKeys: String, CodingKey {
+      case attemptedAt = "attempted_at"
+      case chainAge = "chain_age"
+      case error = "error"
+      case householdId = "household_id"
+      case id = "id"
+      case idleGap = "idle_gap"
+      case ok = "ok"
+      case storeId = "store_id"
+    }
+  }
+  internal struct StoreRefreshLogInsert: Codable, Hashable, Sendable {
+    internal let attemptedAt: String?
+    internal let chainAge: String?
+    internal let error: String?
+    internal let householdId: UUID
+    internal let id: UUID?
+    internal let idleGap: String?
+    internal let ok: Bool
+    internal let storeId: String
+    internal enum CodingKeys: String, CodingKey {
+      case attemptedAt = "attempted_at"
+      case chainAge = "chain_age"
+      case error = "error"
+      case householdId = "household_id"
+      case id = "id"
+      case idleGap = "idle_gap"
+      case ok = "ok"
+      case storeId = "store_id"
+    }
+  }
+  internal struct StoreRefreshLogUpdate: Codable, Hashable, Sendable {
+    internal let attemptedAt: String?
+    internal let chainAge: String?
+    internal let error: String?
+    internal let householdId: UUID?
+    internal let id: UUID?
+    internal let idleGap: String?
+    internal let ok: Bool?
+    internal let storeId: String?
+    internal enum CodingKeys: String, CodingKey {
+      case attemptedAt = "attempted_at"
+      case chainAge = "chain_age"
+      case error = "error"
+      case householdId = "household_id"
+      case id = "id"
+      case idleGap = "idle_gap"
+      case ok = "ok"
+      case storeId = "store_id"
     }
   }
   internal struct SyncedListRunsSelect: Codable, Hashable, Sendable {
