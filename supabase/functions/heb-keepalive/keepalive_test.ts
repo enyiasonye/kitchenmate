@@ -60,6 +60,7 @@ async function fake(
         return (options.refresh ?? (() => Promise.resolve(tokens(2))))(token);
       },
       exchange: () => Promise.resolve(tokens(1)),
+      register: () => Promise.reject(new Error("registration down")),
     },
   };
   return { deps, finished, saved, used };

@@ -48,6 +48,7 @@ export type Deps = {
   heb: {
     refresh: (refreshToken: string) => Promise<Tokens>;
     exchange: (code: string, codeVerifier: string) => Promise<Tokens>;
+    register: (tokens: Tokens) => Promise<void>;
   };
 };
 
@@ -67,7 +68,7 @@ const seal = (deps: Deps, tokens: Tokens) =>
   encrypt(JSON.stringify(tokens), deps.key);
 
 /** A short code for the log. Error bodies from HEB are never kept. */
-function errorCode(error: unknown): string {
+function errorKind(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (message.includes("invalid_grant")) return "invalid_grant";
   const status = message.match(/request failed: (\d{3})/)?.[1];
@@ -86,6 +87,8 @@ export async function connect(
     expiry(deps, tokens),
     hoursFrom(deps.now(), gapHours(deps, 0)),
   );
+  // Only after the save, so that a slow or failed registration never loses the sign-in.
+  await deps.heb.register(tokens).catch(() => {});
 }
 
 export async function tick(
@@ -110,13 +113,13 @@ export async function tick(
       step,
     };
   } catch (error) {
-    const code = errorCode(error);
-    outcome = code === "invalid_grant"
-      ? { ok: false, dead: true, error: code }
+    const kind = errorKind(error);
+    outcome = kind === "invalid_grant"
+      ? { ok: false, dead: true, error: kind }
       : {
         ok: false,
         dead: false,
-        error: code,
+        error: kind,
         nextRefreshAt: hoursFrom(deps.now(), RETRY_HOURS),
       };
   }
@@ -129,13 +132,15 @@ export async function tick(
   return outcome.dead ? "dead" : "failed";
 }
 
-async function retrying<T>(work: () => Promise<T>, attempts = 3): Promise<T> {
+async function retrying<T>(work: () => Promise<T>, attempts = 5): Promise<T> {
   for (let attempt = 1;; attempt++) {
     try {
       return await work();
     } catch (error) {
       if (attempt >= attempts) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+      await new Promise((resolve) =>
+        setTimeout(resolve, 500 * 2 ** (attempt - 1))
+      );
     }
   }
 }

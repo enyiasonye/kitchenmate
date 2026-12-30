@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(22);
 
 -- save_store_connection needs exactly one Household.
 delete from public.households;
@@ -38,6 +38,7 @@ select results_eq($$select ok, chain_age, idle_gap from public.store_refresh_log
 update public.store_credentials set next_refresh_at = now(), refresh_lock_id = gen_random_uuid(), refresh_locked_until = now() - interval '1 second';
 create temp table reclaimed as select * from public.claim_store_refresh('heb');
 select is((select count(*)::int from reclaimed), 1, 'an expired lock can be taken over');
+select is((select count(*)::int from public.store_refresh_log where error = 'unfinished'), 1, 'the abandoned attempt is logged');
 
 select is((select public.finish_store_refresh(id, refresh_lock_id, false, null, null, now() + interval '1 hour', null, 'status 503') from reclaimed), true, 'a transient failure is recorded');
 select results_eq($$select credential, refresh_step, dead_at is null from public.store_credentials$$,
@@ -48,7 +49,7 @@ create temp table dying as select * from public.claim_store_refresh('heb');
 select is((select public.finish_store_refresh(id, refresh_lock_id, false, null, null, null, null, 'invalid_grant', true) from dying), true, 'a dead chain is recorded');
 update public.store_credentials set next_refresh_at = now();
 select is((select count(*)::int from public.claim_store_refresh('heb')), 0, 'a dead chain is never refreshed again');
-select is((select count(*)::int from public.store_refresh_log where not ok), 2, 'failures are logged');
+select is((select count(*)::int from public.store_refresh_log where not ok), 3, 'failures are logged');
 
 select lives_ok($$select public.save_store_connection('heb', 'blob-3', null, now())$$, 'reconnecting');
 select results_eq($$select credential, refresh_step, dead_at is null, chain_started_at = now() from public.store_credentials$$,

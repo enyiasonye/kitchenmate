@@ -46,18 +46,29 @@ begin
 end $$;
 
 -- Takes the lease on a due credential. The lease outlives an Edge Function, so two
--- refreshes never overlap and break the token chain.
-create function public.claim_store_refresh(p_store_id text, p_lock_seconds int default 300)
+-- refreshes never overlap and break the token chain. A lease that expired unreleased
+-- means an attempt died and may have spent the token, so that is logged.
+create function public.claim_store_refresh(p_store_id text)
 returns setof public.store_credentials
-language sql security definer set search_path = '' as $$
-  update public.store_credentials
-  set refresh_lock_id = gen_random_uuid(),
-      refresh_locked_until = now() + make_interval(secs => p_lock_seconds)
-  where store_id = p_store_id and deleted_at is null and dead_at is null
-    and next_refresh_at <= now()
-    and (refresh_locked_until is null or refresh_locked_until < now())
-  returning *;
-$$;
+language plpgsql security definer set search_path = '' as $$
+declare c public.store_credentials;
+begin
+  for c in select * from public.store_credentials
+    where store_id = p_store_id and deleted_at is null and dead_at is null
+      and next_refresh_at <= now()
+      and (refresh_locked_until is null or refresh_locked_until < now())
+    for update skip locked
+  loop
+    if c.refresh_lock_id is not null then
+      insert into public.store_refresh_log (household_id, store_id, ok, error, chain_age, idle_gap)
+      values (c.household_id, c.store_id, false, 'unfinished', now() - c.chain_started_at, now() - c.last_refreshed_at);
+    end if;
+    return query update public.store_credentials
+      set refresh_lock_id = gen_random_uuid(), refresh_locked_until = now() + interval '10 minutes'
+      where id = c.id
+      returning *;
+  end loop;
+end $$;
 
 -- Saves the outcome, logs it and releases the lease. False if the lease was lost.
 create function public.finish_store_refresh(
@@ -88,12 +99,12 @@ end $$;
 
 revoke execute on function
   public.save_store_connection(text, text, timestamptz, timestamptz),
-  public.claim_store_refresh(text, int),
+  public.claim_store_refresh(text),
   public.finish_store_refresh(uuid, uuid, boolean, text, timestamptz, timestamptz, int, text, boolean)
   from public, anon, authenticated;
 grant execute on function
   public.save_store_connection(text, text, timestamptz, timestamptz),
-  public.claim_store_refresh(text, int),
+  public.claim_store_refresh(text),
   public.finish_store_refresh(uuid, uuid, boolean, text, timestamptz, timestamptz, int, text, boolean)
   to service_role;
 

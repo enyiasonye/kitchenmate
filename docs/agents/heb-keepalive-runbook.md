@@ -1,6 +1,6 @@
 # HEB keep-alive runbook
 
-`heb-keepalive` refreshes the HEB token chain and measures how long a refresh token survives unused (#43). pg_cron ticks every 30 minutes; the function refreshes only when `next_refresh_at` has passed. The gap starts at 12 h and grows on each success: 18, 24, 36, 48, 72, 96, 168, 240, 336 h (about 8 weeks in all if nothing fails).
+`heb-keepalive` refreshes the HEB token chain and measures how long a refresh token survives unused (#43). pg_cron ticks every 30 minutes; the function refreshes only when `next_refresh_at` has passed. The gap starts at 12 h and grows on each success: 18, 24, 36, 48, 72, 96, 168, 240, 336 h (about 6 weeks in all if nothing fails).
 
 ## Deploy (once)
 
@@ -33,6 +33,9 @@ select attempted_at, ok, error, idle_gap, chain_age from public.store_refresh_lo
 
 - The longest `idle_gap` with `ok` is a lower bound on the lifetime. The `idle_gap` of an `invalid_grant` row is an upper bound.
 - `invalid_grant` ends the chain; no more attempts are made until you connect again. A large `chain_age` with a short gap points to an absolute chain lifetime instead.
+- `unfinished` means an attempt died before saving, so an `invalid_grant` after it says nothing about the lifetime.
 - `status …` and `error` rows are retried hourly. An `invalid_grant` right after one may mean HEB rotated the token but the reply was lost, not that the token aged out.
 
-Post the findings on #43. Then set the keep-alive interval: `supabase secrets set HEB_KEEPALIVE_HOURS=<hours>`.
+Post the findings on #43. Then set the keep-alive interval: `supabase secrets set HEB_KEEPALIVE_HOURS=<hours>`. It applies from the next refresh; to apply it now, run `update public.store_credentials set next_refresh_at = now();`.
+
+Self-hosted (ADR 8), set the same secrets as environment variables of the functions container.

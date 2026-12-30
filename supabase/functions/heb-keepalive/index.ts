@@ -2,8 +2,8 @@
 // Called by pg_cron, and once by scripts/heb-connect.ts to hand over the sign-in code.
 // Deployed with verify_jwt off: the cron secret is the only way in.
 import { createClient } from "@supabase/supabase-js";
-import { exchangeCode, refreshTokens, upsertUser } from "heb-auth-unofficial";
-import { connect, type Deps, tick, type Tokens } from "./keepalive.ts";
+import { heb } from "../_shared/heb/auth.ts";
+import { connect, type Deps, tick } from "./keepalive.ts";
 
 const env = (name: string) => {
   const value = Deno.env.get(name);
@@ -12,13 +12,6 @@ const env = (name: string) => {
 };
 
 const STORE = "heb";
-
-const toTokens = (r: Awaited<ReturnType<typeof refreshTokens>>): Tokens => ({
-  accessToken: r.access_token,
-  refreshToken: r.refresh_token,
-  idToken: r.id_token,
-  expiresIn: r.expires_in,
-});
 
 function deps(): Deps {
   const db = createClient(
@@ -70,21 +63,7 @@ function deps(): Deps {
         });
       },
     },
-    heb: {
-      refresh: async (refreshToken) =>
-        toTokens(await refreshTokens({ refreshToken })),
-      exchange: async (code, codeVerifier) => {
-        const tokens = toTokens(await exchangeCode({ code, codeVerifier }));
-        // The app registers the user after signing in; a failure doesn't affect the tokens.
-        if (tokens.idToken) {
-          await upsertUser({
-            accessToken: tokens.accessToken,
-            idToken: tokens.idToken,
-          }).catch(() => {});
-        }
-        return tokens;
-      },
-    },
+    heb,
   };
 }
 
@@ -114,9 +93,8 @@ Deno.serve(async (req) => {
     console.log(`heb-keepalive: ${status}`);
     return Response.json({ status });
   } catch (error) {
-    // HEB's error bodies can carry account details, so only our own messages are logged.
-    const message = error instanceof Error ? error.message : "";
-    const safe = message.startsWith("HEB") ? "HEB request failed" : message;
+    // Other errors can carry HEB account details, so only the kind is logged.
+    const safe = error instanceof Error ? error.name : "Error";
     console.error(`heb-keepalive: ${safe}`);
     return Response.json({ error: safe }, { status: 500 });
   }

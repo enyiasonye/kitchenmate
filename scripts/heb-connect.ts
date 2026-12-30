@@ -3,7 +3,10 @@
 // code to the heb-keepalive function at once. Tokens never reach this Mac.
 //
 //   HEB_KEEPALIVE_URL=... CRON_SECRET=... deno run -A --config supabase/functions/heb-keepalive/deno.json scripts/heb-connect.ts
-import { buildAuthUrl, createOAuthContext } from "heb-auth-unofficial";
+import {
+  buildAuthUrl,
+  createOAuthContext,
+} from "../supabase/functions/_shared/heb/auth.ts";
 
 const endpoint = Deno.env.get("HEB_KEEPALIVE_URL");
 const secret = Deno.env.get("CRON_SECRET");
@@ -23,17 +26,19 @@ async function clipboard(): Promise<string> {
 
 /** The code from any text holding this sign-in's redirect URL, such as a console line. */
 function codeIn(text: string): string | null {
-  const start = text.indexOf(redirect);
+  const start = text.lastIndexOf(redirect);
   if (start < 0) return null;
   const query = text.slice(start + redirect.length).split(/[\s'"]/)[0];
   const params = new URLSearchParams(query);
   return params.get("state") === context.state ? params.get("code") : null;
 }
 
-console.log(`Before signing in, open the browser's developer console.
+console.log(
+  `Before signing in, open the browser's developer console (Chrome works).
 After signing in it reports that it can't open a ${redirect.split(":")[0]} link.
 Copy that line (with the whole URL) straight away; the code expires in seconds.
-`);
+`,
+);
 await new Deno.Command("open", { args: [authUrl.href] }).output();
 
 const deadline = Date.now() + 5 * 60_000;
