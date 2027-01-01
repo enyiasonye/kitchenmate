@@ -23,6 +23,8 @@ HEB_KEEPALIVE_URL=https://<project-ref>.supabase.co/functions/v1/heb-keepalive C
   deno run -A --config supabase/functions/heb-keepalive/deno.json scripts/heb-connect.ts
 ```
 
+In the sign-in tab, open DevTools → Network and tick **Preserve log** before signing in. Afterwards, filter by `status-code:302` (or `303`), open the last request and copy the whole **Location** response header. The console's "Failed to launch" line cuts the link off, so it can't be used.
+
 Connecting again starts a new chain at a 12 h gap. If the household count isn't exactly one, connecting fails.
 
 ## Read the findings

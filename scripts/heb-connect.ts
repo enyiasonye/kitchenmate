@@ -24,7 +24,7 @@ async function clipboard(): Promise<string> {
   return new TextDecoder().decode(stdout);
 }
 
-/** The code from any text holding this sign-in's redirect URL, such as a console line. */
+/** The code from any text holding this sign-in's redirect URL, such as a copied header. */
 function codeIn(text: string): string | null {
   const start = text.lastIndexOf(redirect);
   if (start < 0) return null;
@@ -34,9 +34,10 @@ function codeIn(text: string): string | null {
 }
 
 console.log(
-  `Before signing in, open the browser's developer console (Chrome works).
-After signing in it reports that it can't open a ${redirect.split(":")[0]} link.
-Copy that line (with the whole URL) straight away; the code expires in seconds.
+  `Before signing in, open Chrome's DevTools > Network and tick "Preserve log".
+After signing in, filter by status-code:302, open the last request and copy the
+whole Location response header (it starts with ${redirect}code=).
+Be quick: the code expires in seconds.
 `,
 );
 await new Deno.Command("open", { args: [authUrl.href] }).output();
